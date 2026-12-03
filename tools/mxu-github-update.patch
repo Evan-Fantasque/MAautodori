@@ -1,14 +1,26 @@
+diff --git a/src-tauri/Cargo.toml b/src-tauri/Cargo.toml
+index 5e49985..6e8d801 100644
+--- a/src-tauri/Cargo.toml
++++ b/src-tauri/Cargo.toml
+@@ -94,6 +94,7 @@ windows = { version = "0.61.3", features = [
+     "Win32_System_Com_StructuredStorage",
+     "Win32_System_Variant",
+     "Win32_System_Threading",
++    "Win32_System_JobObjects",
+     "Win32_System_LibraryLoader",
+     "Win32_Security",
+     "Win32_Graphics_Gdi",
 diff --git a/src-tauri/src/commands/portable_range.rs b/src-tauri/src/commands/portable_range.rs
 new file mode 100644
-index 0000000..3921db8
+index 0000000..76a5fb1
 --- /dev/null
 +++ b/src-tauri/src/commands/portable_range.rs
-@@ -0,0 +1,361 @@
+@@ -0,0 +1,368 @@
 +//! Update managed files using an authenticated index of the portable ZIP.
 +
 +use super::{
-+    apply_files, check_interface, file_hash, local_path, managed, result, update_target, when_idle,
-+    PREFIX, PROJECT, ROOT_FILES,
++    apply_files, check_agent, check_interface, file_hash, local_path, managed, result,
++    update_target, when_idle, AGENT_CHECK, PREFIX, PROJECT, ROOT_FILES,
 +};
 +use flate2::read::{DeflateDecoder, GzDecoder};
 +use reqwest::{blocking::Client, header, redirect, StatusCode};
@@ -359,7 +371,14 @@ index 0000000..3921db8
 +            if plan_update(&target, &index, &read_manifest(&target, &from)?)? != plan {
 +                return Err("The installed files changed during download".into());
 +            }
-+            apply_files(&target, stage.path(), &backups, &plan.replace, &plan.remove)
++            apply_files(
++                &target,
++                stage.path(),
++                &backups,
++                &plan.replace,
++                &plan.remove,
++                || check_agent(&target, index.files.contains_key(AGENT_CHECK)),
++            )
 +        })
 +    })
 +    .await
@@ -367,14 +386,14 @@ index 0000000..3921db8
 +}
 diff --git a/src-tauri/src/commands/portable_update.rs b/src-tauri/src/commands/portable_update.rs
 new file mode 100644
-index 0000000..88ded04
+index 0000000..c05d504
 --- /dev/null
 +++ b/src-tauri/src/commands/portable_update.rs
-@@ -0,0 +1,286 @@
+@@ -0,0 +1,394 @@
 +//! GitHub portable updates for the MAautodori Windows distribution.
 +
 +use super::{
-+    apply_full_update, is_interface_file, move_to_old_folder_in_dir, retry_file_op,
++    apply_full_update_checked, is_interface_file, move_to_old_folder_in_dir, retry_file_op,
 +    FullUpdateJournal, OLD_DIR_LOCK,
 +};
 +use crate::commands::{types::MaaState, utils::get_exe_directory};
@@ -401,6 +420,7 @@ index 0000000..88ded04
 +    "requirements.txt",
 +];
 +const ROOT_DIRS: &[&str] = &["agent", "licenses", "maafw", "python", "resource", "share"];
++const AGENT_CHECK: &str = "share/check_portable_agent.py";
 +
 +#[derive(Deserialize)]
 +struct Interface {
@@ -490,6 +510,113 @@ index 0000000..88ded04
 +    Ok(format!("{:x}", hash.finalize()))
 +}
 +
++fn check_agent(target: &Path, enabled: bool) -> Result<(), String> {
++    if !enabled {
++        return Ok(()); // Older portable releases did not ship an Agent check.
++    }
++    run_agent_check(target).map_err(|err| format!("UPDATE_AGENT_CHECK_FAILED: {err}"))
++}
++
++#[cfg(not(target_os = "windows"))]
++fn run_agent_check(_target: &Path) -> Result<(), String> {
++    Err("This portable update requires Windows".into())
++}
++
++#[cfg(target_os = "windows")]
++fn run_agent_check(target: &Path) -> Result<(), String> {
++    use std::{
++        io::{Read, Write},
++        os::windows::{
++            io::{AsRawHandle, FromRawHandle, OwnedHandle},
++            process::CommandExt,
++        },
++        process::{Command, Stdio},
++        thread,
++        time::{Duration, Instant},
++    };
++    use windows::{
++        core::PCWSTR,
++        Win32::{
++            Foundation::HANDLE,
++            System::JobObjects::{
++                AssignProcessToJobObject, CreateJobObjectW, JobObjectExtendedLimitInformation,
++                SetInformationJobObject, JOBOBJECT_EXTENDED_LIMIT_INFORMATION,
++                JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
++            },
++        },
++    };
++
++    let python = local_path(target, "python/python.exe")?;
++    let script = local_path(target, AGENT_CHECK)?;
++    let scratch = result(tempfile::tempdir())?;
++    let log_path = scratch.path().join("probe.log");
++    let log_file = result(File::create(&log_path))?;
++    let stderr = result(log_file.try_clone())?;
++    // Rollback must be able to remove the new files even if the Python Agent hung.
++    let handle = result(unsafe { CreateJobObjectW(None, PCWSTR::null()) })?;
++    let job = unsafe { OwnedHandle::from_raw_handle(handle.0) };
++    let mut limits = JOBOBJECT_EXTENDED_LIMIT_INFORMATION::default();
++    limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
++    result(unsafe {
++        SetInformationJobObject(
++            handle,
++            JobObjectExtendedLimitInformation,
++            (&limits as *const JOBOBJECT_EXTENDED_LIMIT_INFORMATION).cast(),
++            std::mem::size_of_val(&limits) as u32,
++        )
++    })?;
++
++    let mut child = result(
++        Command::new(python)
++            .args(["-B", "-I"])
++            .arg(script)
++            .arg(scratch.path())
++            .arg("--supervised")
++            .stdin(Stdio::piped())
++            .stdout(Stdio::from(log_file))
++            .stderr(Stdio::from(stderr))
++            .current_dir(target)
++            .creation_flags(0x0800_0000) // CREATE_NO_WINDOW
++            .spawn(),
++    )?;
++    let check = (|| {
++        result(unsafe { AssignProcessToJobObject(handle, HANDLE(child.as_raw_handle())) })?;
++        // The script waits for this byte before it may launch any children.
++        let mut start = child
++            .stdin
++            .take()
++            .ok_or("Could not supervise the Agent check")?;
++        result(start.write_all(b"1"))?;
++        drop(start);
++        let deadline = Instant::now() + Duration::from_secs(60);
++        while Instant::now() < deadline {
++            if let Some(status) = result(child.try_wait())? {
++                return if status.success() {
++                    Ok(())
++                } else {
++                    Err(status.to_string())
++                };
++            }
++            thread::sleep(Duration::from_millis(100));
++        }
++        Err("Agent check timed out".into())
++    })();
++    drop(job);
++    if check.is_err() {
++        let _ = child.kill();
++        let _ = child.wait();
++        if let Ok(file) = File::open(log_path) {
++            let mut output = Vec::new();
++            let _ = file.take(4096).read_to_end(&mut output);
++            log::warn!(
++                "Portable Agent check failed: {}",
++                String::from_utf8_lossy(&output)
++            );
++        }
++    }
++    check
++}
++
 +fn check_interface(path: &Path, version: &str) -> Result<(), String> {
 +    let file = result(File::open(path))?;
 +    let interface: Interface = result(serde_json::from_reader(file))?;
@@ -537,6 +664,7 @@ index 0000000..88ded04
 +    backups: &Path,
 +    files: &BTreeMap<String, String>,
 +    removed: &[String],
++    check: impl FnOnce() -> Result<(), String>,
 +) -> Result<(), String> {
 +    let mut touched: Vec<_> = removed.iter().chain(files.keys()).collect();
 +    touched.sort_by_key(|name| is_interface_file(std::ffi::OsStr::new(name.as_str())));
@@ -560,7 +688,7 @@ index 0000000..88ded04
 +                }
 +            }
 +        }
-+        Ok(())
++        check()
 +    })();
 +    if let Err(err) = apply {
 +        if !journal.rollback() {
@@ -638,10 +766,9 @@ index 0000000..88ded04
 +            {
 +                return Err("The complete portable archive is missing runtime files".into());
 +            }
-+            apply_full_update(
-+                stage.to_string_lossy().into_owned(),
-+                target.to_string_lossy().into_owned(),
-+            )
++            apply_full_update_checked(stage, &target, || {
++                check_agent(&target, names.contains(AGENT_CHECK))
++            })
 +            .map_err(|err| {
 +                if err.rolled_back {
 +                    err.message
@@ -658,7 +785,7 @@ index 0000000..88ded04
 +    .map_err(|err| err.to_string())?
 +}
 diff --git a/src-tauri/src/commands/update.rs b/src-tauri/src/commands/update.rs
-index c1865be..1d6d250 100644
+index c1865be..e57f88b 100644
 --- a/src-tauri/src/commands/update.rs
 +++ b/src-tauri/src/commands/update.rs
 @@ -12,6 +12,9 @@ use serde::Serialize;
@@ -671,6 +798,46 @@ index c1865be..1d6d250 100644
  /// 包内覆盖更新会破坏资源封印和宿主通知身份，必须使用完整应用包安装流程。
  #[tauri::command]
  pub fn validate_update_target(target_dir: String) -> Result<(), String> {
+@@ -520,12 +523,24 @@ pub fn apply_incremental_update(
+ /// 保证安装目录要么全部是新版本，要么保持更新前的状态
+ #[tauri::command]
+ pub fn apply_full_update(extract_dir: String, target_dir: String) -> Result<(), ApplyUpdateError> {
+-    ensure_update_path(std::path::Path::new(&target_dir)).map_err(|message| ApplyUpdateError {
++    apply_full_update_checked(Path::new(&extract_dir), Path::new(&target_dir), || Ok(()))
++}
++
++fn apply_full_update_checked(
++    extract_dir: &Path,
++    target_dir: &Path,
++    check: impl FnOnce() -> Result<(), String>,
++) -> Result<(), ApplyUpdateError> {
++    ensure_update_path(target_dir).map_err(|message| ApplyUpdateError {
+         message,
+         rolled_back: false,
+     })?;
+     info!("apply_full_update called");
+-    info!("extract_dir: {}, target_dir: {}", extract_dir, target_dir);
++    info!(
++        "extract_dir: {}, target_dir: {}",
++        extract_dir.display(),
++        target_dir.display()
++    );
+
+     let _old_dir_guard = OLD_DIR_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+
+@@ -541,11 +556,7 @@ pub fn apply_full_update(extract_dir: String, target_dir: String) -> Result<(),
+     }
+
+     let mut journal = FullUpdateJournal::default();
+-    match run_full_update(
+-        Path::new(&extract_dir),
+-        Path::new(&target_dir),
+-        &mut journal,
+-    ) {
++    match run_full_update(extract_dir, target_dir, &mut journal).and_then(|()| check()) {
+         Ok(()) => {
+             info!("apply_full_update success");
+             Ok(())
 diff --git a/src-tauri/src/lib.rs b/src-tauri/src/lib.rs
 index 25b0e01..b36ad5e 100644
 --- a/src-tauri/src/lib.rs
@@ -739,10 +906,10 @@ index 2fe3800..4afb0c7 100644
              <DebugSection />
 diff --git a/src/components/settings/GithubPortableUpdate.tsx b/src/components/settings/GithubPortableUpdate.tsx
 new file mode 100644
-index 0000000..e59a7bc
+index 0000000..cfe9797
 --- /dev/null
 +++ b/src/components/settings/GithubPortableUpdate.tsx
-@@ -0,0 +1,195 @@
+@@ -0,0 +1,201 @@
 +import { useRef, useState } from 'react';
 +import { useTranslation } from 'react-i18next';
 +import { Download } from 'lucide-react';
@@ -813,7 +980,11 @@ index 0000000..e59a7bc
 +          return;
 +        } catch (err) {
 +          const reason = String(err);
-+          if (reason.includes('UPDATE_BUSY') || reason.includes('ROLLBACK_FAILED'))
++          if (
++            reason.includes('UPDATE_BUSY') ||
++            reason.includes('ROLLBACK_FAILED') ||
++            reason.includes('UPDATE_AGENT_CHECK_FAILED')
++          )
 +            throw err;
 +          loggers.ui.warn('Range update unavailable; downloading the full package', err);
 +        }
@@ -845,7 +1016,9 @@ index 0000000..e59a7bc
 +      setError(
 +        reason.includes('UPDATE_BUSY')
 +          ? t('maautodoriUpdate.busy')
-+          : `${t('mirrorChyan.installFailed')} (${reason})`,
++          : reason.startsWith('UPDATE_AGENT_CHECK_FAILED')
++            ? t('maautodoriUpdate.agentCheckFailed')
++            : `${t('mirrorChyan.installFailed')} (${reason})`,
 +      );
 +      setPhase(undefined);
 +    } finally {
@@ -939,32 +1112,34 @@ index 0000000..e59a7bc
 +  );
 +}
 diff --git a/src/i18n/locales/en-US.ts b/src/i18n/locales/en-US.ts
-index cd2989b..f29b2a5 100644
+index cd2989b..52361d2 100644
 --- a/src/i18n/locales/en-US.ts
 +++ b/src/i18n/locales/en-US.ts
-@@ -763,6 +763,11 @@ export default {
+@@ -763,6 +763,12 @@ export default {
    },
 
    // MirrorChyan Update
 +  maautodoriUpdate: {
 +    downloadInstall: 'Download and install',
 +    range: 'Comparing files and downloading changes',
++    agentCheckFailed: 'The updated Agent failed its startup check. The previous version was restored.',
 +    busy: 'Wait for running tasks to finish before installing the update.',
 +  },
    mirrorChyan: {
      title: 'Update',
      debugModeNotice: 'Debug version detected, auto-update is disabled',
 diff --git a/src/i18n/locales/zh-CN.ts b/src/i18n/locales/zh-CN.ts
-index 284fcd3..f7bf036 100644
+index 284fcd3..6fd625d 100644
 --- a/src/i18n/locales/zh-CN.ts
 +++ b/src/i18n/locales/zh-CN.ts
-@@ -721,6 +721,11 @@ export default {
+@@ -721,6 +721,12 @@ export default {
    },
 
    // MirrorChyan 更新
 +  maautodoriUpdate: {
 +    downloadInstall: '下载并安装',
 +    range: '正在比较文件并下载变更',
++    agentCheckFailed: '新版 Agent 启动自检失败，已恢复更新前的版本。',
 +    busy: '请等待任务结束后再安装更新。',
 +  },
    mirrorChyan: {
@@ -1059,4 +1234,153 @@ index 0000000..0d1bec4
 +  if (!response.ok) throw new Error(`GitHub HTTP ${response.status}`);
 +  const data = await response.json();
 +  return selectPortableUpdate(Array.isArray(data) ? data : [data], from, previews);
++}
+diff --git a/src/components/TitleBar.tsx b/src/components/TitleBar.tsx
+--- a/src/components/TitleBar.tsx
++++ b/src/components/TitleBar.tsx
+@@ -6,6 +6,8 @@
+ import { loadIconAsDataUrl } from '@/services/contentResolver';
+ import { loggers } from '@/utils/logger';
+ import { isTauri } from '@/utils/paths';
++import { portableProject } from '@/services/githubPortableUpdate';
++import { CnActivityStatus } from '@/components/CnActivityStatus';
+
+ // 平台类型
+ type Platform = 'windows' | 'macos' | 'linux' | 'unknown';
+@@ -125,9 +127,9 @@
+       className="h-8 flex items-center justify-between bg-bg-secondary border-b border-border select-none shrink-0"
+     >
+       {/* 左侧：窗口图标和标题 */}
+-      <div className="flex items-center h-full" data-tauri-drag-region>
++      <div className="flex min-w-0 items-center h-full" data-tauri-drag-region>
+         {/* 窗口图标 */}
+-        <div className="w-8 h-8 flex items-center justify-center">
++        <div className="w-8 h-8 shrink-0 flex items-center justify-center">
+           {iconUrl ? (
+             <img src={iconUrl} alt="icon" className="w-4 h-4" />
+           ) : (
+@@ -138,6 +140,7 @@
+         <span className="text-xs text-text-secondary px-2 truncate max-w-lg" data-tauri-drag-region>
+           {getWindowTitle()}
+         </span>
++        {projectInterface?.github === portableProject && <CnActivityStatus />}
+       </div>
+
+       {/* 右侧：窗口控制按钮（仅 Windows/Linux 显示） */}
+diff --git a/src/components/CnActivityStatus.tsx b/src/components/CnActivityStatus.tsx
+new file mode 100644
+--- /dev/null
++++ b/src/components/CnActivityStatus.tsx
+@@ -0,0 +1,53 @@
++import { useEffect, useState } from 'react';
++import { isTauri } from '@/utils/paths';
++import { loadCnActivity, type CnActivity } from '@/services/cnActivity';
++
++export function CnActivityStatus() {
++  const [activity, setActivity] = useState<CnActivity | null>(null);
++  const [now, setNow] = useState(Date.now);
++
++  useEffect(() => {
++    if (!isTauri()) return;
++    let active = true;
++    let request: AbortController | undefined;
++    const refresh = async () => {
++      request?.abort();
++      const controller = new AbortController();
++      request = controller;
++      const timeout = window.setTimeout(() => controller.abort(), 12_000);
++      try {
++        const result = await loadCnActivity(controller.signal);
++        if (active && request === controller) setActivity(result);
++      } catch {
++        // Keep the last known dates until they expire.
++      } finally {
++        window.clearTimeout(timeout);
++      }
++    };
++    void refresh();
++    const poll = window.setInterval(refresh, 10 * 60_000);
++    const clock = window.setInterval(() => setNow(Date.now()), 30_000);
++    return () => {
++      active = false;
++      request?.abort();
++      window.clearInterval(poll);
++      window.clearInterval(clock);
++    };
++  }, []);
++
++  if (!activity || activity.end <= now) return null;
++  const minutes = Math.ceil((activity.end - now) / 60_000);
++  const days = Math.floor(minutes / (24 * 60));
++  const hours = Math.floor((minutes % (24 * 60)) / 60);
++  const remaining = days > 0 ? `${days}天${hours}小时` : `${hours}小时${minutes % 60}分`;
++  const status = `${activity.name} · 剩余 ${remaining}`;
++  return (
++    <span
++      className="mx-2 min-w-0 truncate text-xs text-text-secondary"
++      title={status}
++      data-tauri-drag-region
++    >
++      {status}
++    </span>
++  );
++}
+diff --git a/src/services/cnActivity.ts b/src/services/cnActivity.ts
+new file mode 100644
+--- /dev/null
++++ b/src/services/cnActivity.ts
+@@ -0,0 +1,54 @@
++import { fetch as tauriFetch } from '@tauri-apps/plugin-http';
++
++const cn = 3;
++const endpoint = 'https://bestdori.com/api/events/all.3.json';
++
++export interface CnActivity {
++  name: string;
++  end: number;
++}
++
++interface ActivityRow {
++  eventName?: unknown;
++  startAt?: unknown;
++  endAt?: unknown;
++}
++
++function cnSlot(value: unknown): unknown {
++  return Array.isArray(value) ? value[cn] : undefined;
++}
++
++function timestamp(value: unknown): number {
++  if (typeof value === 'number' || (typeof value === 'string' && /^\d+$/.test(value))) {
++    return Number(value);
++  }
++  return NaN;
++}
++
++export function currentCnActivity(index: unknown, now: number): CnActivity | null {
++  if (!index || typeof index !== 'object' || Array.isArray(index)) {
++    throw new Error('Invalid Bestdori activity index');
++  }
++  let newest = 0;
++  let current: CnActivity | null = null;
++  for (const value of Object.values(index)) {
++    if (!value || typeof value !== 'object') continue;
++    const row = value as ActivityRow;
++    const name = cnSlot(row.eventName);
++    const start = timestamp(cnSlot(row.startAt));
++    const end = timestamp(cnSlot(row.endAt));
++    if (typeof name !== 'string' || !name.trim() || name.length > 150) continue;
++    if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end)) continue;
++    if (start > newest && start <= now && now < end) {
++      current = { name: name.trim(), end };
++      newest = start;
++    }
++  }
++  return current;
++}
++
++export async function loadCnActivity(signal: AbortSignal): Promise<CnActivity | null> {
++  const response = await tauriFetch(endpoint, { signal, connectTimeout: 8_000 });
++  if (!response.ok) throw new Error(`Bestdori returned ${response.status}`);
++  return currentCnActivity(await response.json(), Date.now());
 +}

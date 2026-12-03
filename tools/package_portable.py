@@ -32,37 +32,7 @@ README = """# MAautodori Windows x64 便携包
 本项目为第三方工具。使用本工具产生的后果由使用者自行承担。
 """
 
-SMOKE_TEST = """
-import json
-from pathlib import Path
-import subprocess
-import sys
-
-import cv2
-from maa.agent_client import AgentClient
-from maa.resource import Resource
-from maa.toolkit import Toolkit
-
-root = Path.cwd().resolve()
-assert all(Path(p).resolve().is_relative_to(root) for p in sys.path)
-assert Toolkit.init_option(root)
-resource = Resource()
-assert resource.post_bundle(root / "resource").wait().succeeded
-interface = json.loads((root / "interface.json").read_text(encoding="utf-8"))
-agent = interface["agent"]
-client = AgentClient()
-assert client.bind(resource) and client.set_timeout(20000)
-with subprocess.Popen([agent["child_exec"], *agent["child_args"], client.identifier]) as process:
-    try:
-        assert client.connect() and client.alive, "Packaged Agent failed to connect"
-        assert (root / "agent/deploy/.version").read_text() == interface["version"]
-    finally:
-        if client.connected:
-            client.disconnect()
-        if process.poll() is None:
-            process.terminate()
-print("Packaged Python, resource loading and Agent handshake passed.")
-"""
+AGENT_CHECK = Path(__file__).with_name("check_portable_agent.py")
 
 
 def install_python(stage, scratch):
@@ -125,6 +95,9 @@ def package_portable(install, output_dir):
             json.dumps(interface, ensure_ascii=False, indent=4) + "\n", encoding="utf-8"
         )
         (stage / "README.md").write_text(README, encoding="utf-8")
+        check_script = stage / "share" / AGENT_CHECK.name
+        check_script.parent.mkdir(exist_ok=True)
+        shutil.copy2(AGENT_CHECK, check_script)
         write_installed_manifest(stage, version)
 
         archive = scratch / f"{name}.zip"
@@ -134,8 +107,10 @@ def package_portable(install, output_dir):
                     bundle.write(file, Path(name) / file.relative_to(stage))
 
         # Run the shipped Agent after archiving so its logs stay out of the ZIP.
+        check_directory = scratch / "agent-check"
+        check_directory.mkdir()
         subprocess.run(
-            [str(stage / "python/python.exe"), "-B", "-c", SMOKE_TEST],
+            [str(stage / "python/python.exe"), "-B", "-I", str(check_script), str(check_directory)],
             cwd=stage,
             check=True,
             timeout=90,

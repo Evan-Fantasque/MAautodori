@@ -10,11 +10,12 @@ if sys.stdout.encoding != "utf-8":
 if sys.stderr.encoding != "utf-8":
     sys.stderr = io.TextIOWrapper(sys.stderr.buffer, encoding="utf-8", errors="replace")
 
-os.chdir(os.path.dirname(os.path.abspath(__file__)))
+check_directory = os.environ.get("MAAUTODORI_AGENT_CHECK_DIR")
+os.chdir(check_directory or os.path.dirname(os.path.abspath(__file__)))
 
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from agent.deploy.deploy import deploy, get_main_py_path
+from agent.deploy.deploy import deploy, get_main_py_path, requirements_satisfied
 
 
 def main():
@@ -47,7 +48,11 @@ def main():
 if __name__ == "__main__":
     # 在运行主程序之前进行部署检查
     git_path = get_main_py_path().parent.parent / ".git"
-    if git_path.exists():
+    if check_directory:
+        if not requirements_satisfied():
+            print("error: packaged Agent dependencies are missing or incompatible")
+            sys.exit(1)
+    elif git_path.exists():
         print("测试模式,. 不进行部署检查")
         if len(sys.argv) == 1:
             sys.argv.append("MAA_AGENT_SOCKET")

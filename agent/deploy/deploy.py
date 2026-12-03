@@ -6,6 +6,7 @@
 import io
 import json
 import logging
+import os
 import subprocess
 import sys
 from importlib.metadata import PackageNotFoundError, version as installed_version
@@ -39,7 +40,9 @@ def setup_logger():
     # parent.parent = ./agent/
     # parent.parent.parent = ./
     # 所以日志文件路径 = ./debug/deploy.log
-    log_dir = Path(__file__).parent.parent.parent / "debug"
+    check_directory = os.environ.get("MAAUTODORI_AGENT_CHECK_DIR")
+    root = Path(check_directory) if check_directory else Path(__file__).parent.parent.parent
+    log_dir = root / "debug"
     log_file = log_dir / "deploy.log"
 
     # 创建 logger
