@@ -1,6 +1,5 @@
 import threading
 import agent.custom.utils.player as player
-from functools import cached_property
 from hashlib import sha256
 from maa.context import Context
 from minitouchpy import (
@@ -13,7 +12,6 @@ from minitouchpy import (
 from typing import Optional
 from agent.deploy.deploy import get_main_py_path
 from agent.custom.utils.chart import Chart
-from agent.custom.utils.api import BestdoriAPI
 from pathlib import Path
 
 
@@ -32,6 +30,7 @@ class MAautodoriState:
         self.current_chart: Optional[Chart] = None
         self.current_touch_backend: str = "legacy"
         self.current_difficulty: Optional[str] = None
+        self.last_play_diagnostics_run_id: Optional[str] = None
         self.current_mode: Optional[str] = None
 
         # --- 任务配置 ---
@@ -67,15 +66,6 @@ class MAautodoriState:
         self.cmd_log_list: list = []
         self.cmd_log_list_lock = threading.Lock()
 
-    @cached_property
-    def all_song_name_indexes(self) -> dict[str, str]:
-        indexes = {}
-        for song_id, song in BestdoriAPI.get_song_list().items():
-            title = next((name for name in song["musicTitle"] if name), None)
-            if title:
-                indexes[title] = song_id
-        return indexes
-    
     def __del__(self):
         # 确保在对象销毁时清理资源
         if self.mnt:

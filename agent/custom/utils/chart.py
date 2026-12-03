@@ -1,6 +1,7 @@
 import logging
 import random
 import time
+from collections import Counter
 from pathlib import Path
 
 import yaml
@@ -17,6 +18,7 @@ import datetime
 
 
 _SAME_TIME_MS = 0.001
+VARIATION_PROFILES = {"off": (0, 0), "precise": (3, 1), "small": (9, 3)}
 
 
 class PlayRecord:
@@ -137,9 +139,40 @@ class Chart:
             screen_resolution: tuple[int, int],
             default_move_slice_size,
             humanize: bool = True,
+            variation: str = "off",
+            avoid_full_combo: bool = False,
     ):
         self.screen_resolution = screen_resolution
         notes: list[dict] = self._chart_data
+        timing, position = VARIATION_PROFILES[variation]
+        offsets = {}
+        first_time = 0
+        omitted = None
+        if timing or avoid_full_combo:
+            fixed_times = {
+                part["time"] for note in notes for part in note.get("connections", ())
+            }
+            fixed_times.update(
+                note["time"] for note in notes
+                if note["type"] == "Directional" or (note["type"] == "Single" and note.get("flick"))
+            )
+            singles = [note for note in notes if note["type"] == "Single" and not note.get("flick")]
+            times = sorted(fixed_times | {note["time"] for note in singles})
+            first_time = times[0] if times else 0
+            if avoid_full_combo:
+                counts = Counter(note["time"] for note in singles)
+                omitted = max((note for note in singles if note["time"] > first_time
+                               and counts[note["time"]] == 1 and note["time"] not in fixed_times),
+                              key=lambda note: note["time"], default=None)
+                if omitted is None:
+                    raise ValueError("谱面没有可跳过且不影响首音定位的单键")
+            if timing:
+                for i, value in enumerate(times[1:], 1):
+                    if value not in fixed_times:
+                        # Keep close events in chart order and give chords a shared offset.
+                        next_gap = times[i + 1] - value if i + 1 < len(times) else timing * 3
+                        limit = min(timing, (value - times[i - 1]) / 3, next_gap / 3)
+                        offsets[value] = max(-limit, min(limit, random.gauss(0, timing / 3)))
 
         def get_lane_position(lane: int) -> tuple[int, int]:
             lane_config = util.get_runtime_info(screen_resolution)["lane"]
@@ -264,19 +297,25 @@ class Chart:
             actions.extend(result)
 
         for note in notes:
+            if note is omitted:
+                continue
             note_data = note
             note_type = note_data["type"]
             note_index = note_data.get("index", None)
 
             time_offset = 0
-            if humanize:
+            if humanize and not timing:
                 time_offset = random.gauss(0, 15)
                 time_offset = max(-10.0, min(50.0, time_offset))
 
             if note_type == "Single":
-                time_ = note_data["time"] + time_offset
+                scheduled = note_data["time"]
+                time_ = scheduled + offsets.get(scheduled, time_offset)
                 from_lane = note_data["lane"]
                 pos = get_lane_position(from_lane)
+                if position and scheduled in offsets and not note_data.get("flick"):
+                    dx = max(-position, min(position, random.gauss(0, position / 3)))
+                    pos = (pos[0] + dx, pos[1])
 
                 if note_data.get("flick"):
                     finger = get_finger(time_, time_ + 80)

@@ -1,0 +1,28 @@
+{
+    "CostumePreview": {
+        "action": "Custom",
+        "custom_action": "CostumeUnlock",
+        "attach": {"character": "", "costume": "", "allow_unlock": false, "max_kits": 0, "max_coins": 0},
+        "focus": {"Node.Action.Failed": "服装预览已停止，请检查当前画面和日志。"}
+    },
+    "CostumeBandTitle": {"recognition": "OCR", "roi": [110, 13, 100, 40], "expected": "^乐队$"},
+    "CostumeBandHomeTitle": {"recognition": "OCR", "roi": [110, 50, 110, 40], "expected": "^主页$"},
+    "CostumeBandEntry": {"recognition": "OCR", "roi": [725, 530, 170, 60], "expected": "^演出服装$"},
+    "CostumeBandHome": {"recognition": "And", "all_of": ["CostumeBandTitle", "CostumeBandHomeTitle", "CostumeBandEntry"]},
+    "CostumeSelectCharacter": {"recognition": "OCR", "roi": [677, 632, 238, 54], "expected": "^请选择角色$"},
+    "Costume3DTab": {"recognition": "OCR", "roi": [744, 111, 92, 50], "expected": "^3D$"},
+    "CostumeClothingTab": {"recognition": "OCR", "roi": [745, 170, 111, 45], "expected": "^服装$"},
+    "Costume3DClothingSelected": {
+        "recognition": "And", "all_of": ["Costume3DTab", "CostumeClothingTab"]
+    },
+    "CostumePreviewText": {"recognition": "OCR", "expected": ".+"},
+    "CostumeLockIcon": {"recognition": "TemplateMatch", "template": "costume_unlock/lock.png", "roi": [650, 225, 573, 285], "threshold": 0.7},
+    "CostumeOpenUnlock": {"recognition": "TemplateMatch", "template": "costume_unlock/unlock_button.png", "roi": [1110, 575, 136, 85], "threshold": 0.8},
+    "CostumeConfirmTitle": {"recognition": "TemplateMatch", "template": "costume_unlock/unlock_confirm_title.png", "roi": [350, 41, 210, 64], "threshold": 0.8},
+    "CostumeKitIcon": {"recognition": "TemplateMatch", "template": "costume_unlock/tailoring_kit.png", "roi": [558, 365, 145, 98], "threshold": 0.8},
+    "CostumeCoinCost": {"recognition": "OCR", "roi": [371, 525, 112, 34], "expected": "^消耗金币$"},
+    "CostumeCancelUnlock": {"recognition": "TemplateMatch", "template": "costume_unlock/cancel_unlock.png", "roi": [380, 575, 264, 89], "threshold": 0.8},
+    "CostumeConfirmUnlock": {"recognition": "TemplateMatch", "template": "costume_unlock/confirm_unlock.png", "roi": [640, 575, 264, 89], "threshold": 0.8},
+    "CostumeUnlockSuccess": {"recognition": "TemplateMatch", "template": "costume_unlock/unlock_success.png", "roi": [397, 155, 119, 30], "threshold": 0.85},
+    "CostumeKeepOutfit": {"recognition": "TemplateMatch", "template": "costume_unlock/keep_costume.png", "roi": [393, 491, 236, 69], "threshold": 0.85}
+}

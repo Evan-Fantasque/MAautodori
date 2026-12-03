@@ -6,7 +6,8 @@ from maa.custom_action import CustomAction
 from maa.context import Context
 from ..utils.MaaUI import reached
 from ..utils.StateCore import global_state, init_player_and_mnt
-from ..utils.chart import Chart
+from ..utils.SongCatalog import catalog
+from ..utils.chart import Chart, VARIATION_PROFILES
 
 class SaveSong(CustomAction):
     def run(self, context: Context, argv: CustomAction.RunArg) -> CustomAction.RunResult:
@@ -18,15 +19,23 @@ class SaveSong(CustomAction):
             logger.error("未获取到识别结果")
             return CustomAction.RunResult(success=False)
             
-        name = argv.reco_detail.best_result.detail
-        if not name:
-            logger.error("识别结果中未包含歌曲名")
-            return CustomAction.RunResult(success=False)
+        detail = argv.reco_detail.best_result.detail
+        detail = json.loads(detail) if isinstance(detail, str) else detail
+        song = catalog()[0].get(detail.get("song_id")) if isinstance(detail, dict) else None
+        if not song:
+            logger.error("识别结果中未包含有效的国服曲目 ID")
+            return self.RunResult(success=False)
 
         params = argv.custom_action_param
         if isinstance(params, str):
             params = json.loads(params)
-        backend = params.get("touch_backend") if isinstance(params, dict) else None
+        params = params if isinstance(params, dict) else {}
+        backend = params.get("touch_backend")
+        variation = params.get("variation", "off")
+        avoid_full_combo = params.get("avoid_full_combo") is True
+        if variation not in VARIATION_PROFILES:
+            logger.error("无法识别随机偏差档位 %r", variation)
+            return self.RunResult(success=False)
         if backend not in (None, "maafw", "legacy"):
             logger.error("无法识别打歌触控链路 %r", backend)
             return self.RunResult(success=False)
@@ -37,13 +46,7 @@ class SaveSong(CustomAction):
         cmd_slice_size = global_state.cmd_slice_size
         offset = global_state.offset
 
-        current_song_name = str(name).strip('"')
-        
-        # 3. 获取歌曲 ID
-        current_song_id = global_state.all_song_name_indexes.get(current_song_name)
-        if not current_song_id:
-            logger.error(f"无法找到歌曲 '{current_song_name}' 对应的 ID")
-            return CustomAction.RunResult(success=False)
+        current_song_name, current_song_id = song.title, song.id
 
         if not native and (not global_state.player or not global_state.mnt):
             try:
@@ -73,6 +76,9 @@ class SaveSong(CustomAction):
                     logger.error("未确认当前难度")
                     return self.RunResult(success=False)
                 difficulty = detected.best_result.text.lower()
+            if not song.available(difficulty):
+                logger.error("国服目录中 %s 的 %s 难度未开放", song.title, difficulty)
+                return self.RunResult(success=False)
             if native:
                 resolution = (screen.shape[1], screen.shape[0])
             else:
@@ -83,6 +89,8 @@ class SaveSong(CustomAction):
                 resolution,
                 default_move_slice_size,
                 humanize=humanize,
+                variation=variation,
+                avoid_full_combo=avoid_full_combo,
             )
             if not current_chart.actions:
                 logger.error("没有可播放的谱面动作")
@@ -98,6 +106,8 @@ class SaveSong(CustomAction):
             global_state.current_touch_backend = "maafw" if native else "legacy"
             global_state.current_difficulty = difficulty
             logger.info("Prepared %s (%s) with %s", current_song_name, difficulty, global_state.current_touch_backend)
+            if variation != "off" or avoid_full_combo:
+                logger.info("单人演出偏差档位 %s，避免 FC %s", variation, "开启" if avoid_full_combo else "关闭")
             return CustomAction.RunResult(success=True)
             
         except Exception as e:

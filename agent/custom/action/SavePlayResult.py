@@ -13,6 +13,7 @@ import time
 from maa.custom_action import CustomAction
 from maa.context import Context
 from ..utils.StateCore import global_state
+from ..utils.PlayDiagnostics import PlayDiagnostics
 from ..utils.chart import PlayRecord
 
 
@@ -27,9 +28,10 @@ class SavePlayResult(CustomAction):
                 param = json.loads(param)
             succeed = param.get("succeed", False) if isinstance(param, dict) else False
 
-            playresult = {}
+            recorded = param.get("result") if succeed else None
+            playresult = recorded if isinstance(recorded, dict) else {}
 
-            if succeed and argv.reco_detail and argv.reco_detail.best_result:
+            if succeed and not playresult and argv.reco_detail and argv.reco_detail.best_result:
                 try:
                     detail = argv.reco_detail.best_result.detail
                     if isinstance(detail, str):
@@ -66,6 +68,7 @@ class SavePlayResult(CustomAction):
                 chart_id=global_state.current_song_id,
                 difficulty=global_state.current_difficulty or global_state.difficulty,
             )
+            PlayDiagnostics.attach_result(global_state.last_play_diagnostics_run_id, {"succeed": succeed, **playresult})
 
             # 5. 歌曲尝试次数追踪
             if global_state.current_song_id:

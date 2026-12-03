@@ -1,0 +1,90 @@
+{
+    "EventRecruit": {
+        "action": "Custom",
+        "custom_action": "EventRecruit",
+        "focus": {
+            "Node.Action.Failed": "活动免费招募已停止，请检查当前招募页面。",
+            "Node.Action.Succeeded": "活动免费招募扫描已完成。"
+        }
+    },
+    "ER_ExecutionOptions": {
+        "attach": {"execute": false}
+    },
+    "ER_OpenRecruit": {
+        "next": ["ER_RecruitPage", "[JumpBack]ER_FromHome"],
+        "timeout": 45000
+    },
+    "ER_RecruitPage": {
+        "recognition": "And",
+        "all_of": [
+            {"recognition": "OCR", "roi": [250, 650, 150, 50], "expected": "^招募详情$"},
+            {"recognition": "TemplateMatch", "roi": [10, 10, 88, 88], "template": "daily/recruit_back.png", "threshold": 0.9}
+        ]
+    },
+    "ER_FromHome": {
+        "recognition": "And",
+        "all_of": [
+            "StartupHomeReady",
+            {"recognition": "OCR", "roi": [645, 660, 114, 41], "expected": "^招募$"}
+        ],
+        "box_index": 1,
+        "action": "Click",
+        "post_delay": 900,
+        "max_hit": 3
+    },
+    "ER_ScrollTabsTop": {
+        "recognition": "And",
+        "all_of": ["ER_RecruitPage"],
+        "action": "Swipe",
+        "begin": [130, 310, 1, 1],
+        "end": [130, 520, 1, 1],
+        "duration": 480,
+        "post_delay": 650,
+        "max_hit": 30
+    },
+    "ER_NextPool": {
+        "recognition": "And",
+        "all_of": ["ER_RecruitPage"],
+        "action": "Click",
+        "target": [130, 318],
+        "post_delay": 500,
+        "max_hit": 60
+    },
+    "ER_FreePrice": {
+        "recognition": "OCR",
+        "roi": [880, 652, 375, 42],
+        "expected": "^免费$"
+    },
+    "ER_ConfirmHeader": {
+        "recognition": "OCR",
+        "roi": [382, 200, 94, 42],
+        "expected": "^确认$"
+    },
+    "ER_ConfirmationText": {
+        "recognition": "OCR",
+        "roi": [370, 260, 540, 160]
+    },
+    "ER_ConfirmCancelButton": {
+        "recognition": "OCR",
+        "roi": [390, 440, 235, 77],
+        "expected": "^取消$"
+    },
+    "ER_ConfirmSubmitButton": {
+        "recognition": "OCR",
+        "roi": [640, 440, 245, 77],
+        "expected": "^招募$"
+    },
+    "ER_ConfirmPage": {
+        "recognition": "And",
+        "all_of": [
+            "ER_ConfirmHeader",
+            "ER_ConfirmCancelButton",
+            "ER_ConfirmSubmitButton",
+            {"recognition": "OCR", "roi": [370, 260, 540, 160], "expected": ".*招募.*"}
+        ]
+    },
+    "ER_EventRecruitBack": {
+        "next": ["ER_RecruitPage", "[JumpBack]DailyRecruitRewardOK", "[JumpBack]DailyRecruitResultOK"],
+        "timeout": 20000
+    }
+}

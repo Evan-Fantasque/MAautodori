@@ -1,0 +1,39 @@
+{
+    "LivePreset": {
+        "action": "Custom", "custom_action": "LivePreset",
+        "focus": {"Node.Action.Failed": "演出预先设置已停止，请查看当前画面。"}
+    },
+    "DirectFreeLive": {
+        "action": "Custom", "custom_action": "DirectFreeLive",
+        "focus": {"Node.Action.Failed": "指定谱面演出已停止，请检查自由演出编队页。"}
+    },
+    "RefreshSongCatalog": {
+        "action": "Custom", "custom_action": "RefreshSongCatalog",
+        "focus": {
+            "Node.Action.Succeeded": "已更新国服歌曲目录。",
+            "Node.Action.Failed": "歌曲目录更新失败，继续使用现有目录。"
+        }
+    },
+    "PresetBandBack": {
+        "recognition": "And", "all_of": ["SoloFreeReady"],
+        "action": "Click", "target": [53, 53], "post_delay": 900, "max_hit": 1,
+        "next": ["StartupHomeReady", "PresetModeBack", "PresetSongBack"], "timeout": 12000
+    },
+    "PresetSongBack": {
+        "recognition": "And", "all_of": ["FreeSongList"],
+        "action": "Click", "target": [53, 53], "post_delay": 900, "max_hit": 1,
+        "next": ["StartupHomeReady", "PresetModeBack"], "timeout": 12000
+    },
+    "PresetModeBack": {
+        "recognition": "And", "all_of": ["SoloModeMenu"],
+        "action": "Click", "target": [53, 53], "post_delay": 900, "max_hit": 1,
+        "next": ["StartupHomeReady"], "timeout": 12000
+    },
+    "PresetLiveAutoOn": {
+        "recognition": "And", "all_of": [
+            "SoloFreeReady",
+            {"recognition": "OCR", "roi": [802, 563, 183, 40], "expected": "^自动演出\\s*开$"}
+        ],
+        "box_index": 1
+    }
+}

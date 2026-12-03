@@ -81,7 +81,11 @@
     "DailyBoostBefore": {"recognition": "OCR", "roi": [1046, 542, 35, 29], "only_rec": true, "expected": "^\\d{1,2}$"},
     "DailyBoostAfter": {"recognition": "OCR", "roi": [1099, 542, 51, 29], "only_rec": true, "expected": "^\\d{1,2}$"},
     "DailySettle": {
-        "next": ["GameErrorDialog", "DailyLiveStats", "PlayFailureVisible", "[JumpBack]DailyLiveLargeRewardOK", "[JumpBack]DailyLiveRewardOK", "[JumpBack]DailyLiveRewardNext"],
+        "next": [
+            "GameErrorDialog", "PlayFailureVisible", "[JumpBack]DailyLiveLargeRewardOK", "[JumpBack]DailyLiveRewardOK",
+            "[JumpBack]DailyLiveStoryUnlockOK", "[JumpBack]DailyLiveRewardList", "[JumpBack]DailyLiveRankUp",
+            "[JumpBack]DailyLiveRewardNext", "DailyLiveStats"
+        ],
         "timeout": 45000
     },
     "DailyResumeSettlement": {
@@ -131,7 +135,8 @@
             {"recognition": "OCR", "roi": [114, 94, 177, 44], "expected": "^等级\\s*EXP$"},
             {"recognition": "Or", "any_of": [
                 {"recognition": "OCR", "roi": [483, 291, 320, 43], "expected": "^LIVE\\s*BOOST\\s*[恢回]复了\\s*\\d+[！!]?$"},
-                {"recognition": "OCR", "roi": [435, 373, 147, 45], "expected": "^角色评级$"}
+                {"recognition": "OCR", "roi": [435, 373, 147, 45], "expected": "^角色评级$"},
+                {"recognition": "OCR", "roi": [437, 414, 145, 38], "expected": "^乐队等级$"}
             ]},
             {"recognition": "OCR", "roi": [531, 503, 218, 50], "expected": "^确定$"}
         ],
@@ -160,14 +165,14 @@
     },
     "DailyLiveRewardList": {
         "recognition": "And", "all_of": [
-            {"recognition": "OCR", "roi": [195, 48, 907, 48], "expected": "达成报酬[一ー]览$"},
+            {"recognition": "OCR", "roi": [195, 48, 907, 48], "expected": "达成报酬[一ー—-]览$"},
             {"recognition": "OCR", "roi": [528, 603, 228, 47], "expected": "^关闭$"}
         ],
         "box_index": 1, "action": "Click", "post_delay": 600, "max_hit": 2
     },
     "DailyLiveLargeRewardOK": {
         "recognition": "And", "all_of": [
-            {"recognition": "OCR", "roi": [372, 81, 165, 41], "expected": "^获得报酬$"},
+            {"recognition": "OCR", "roi": [372, 81, 165, 41], "expected": "^(获得报酬|达成报酬)$"},
             {"recognition": "OCR", "roi": [514, 500, 243, 43], "expected": "^获得了报酬[！!]?$"},
             {"recognition": "OCR", "roi": [526, 575, 230, 56], "expected": "^OK$"}
         ],

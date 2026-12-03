@@ -1,0 +1,69 @@
+{
+    "SameMemberSkill": {
+        "action": "Custom",
+        "custom_action": "SameMemberSkill",
+        "attach": {"mode": "preview", "max_cards": 1, "target": ""},
+        "focus": {"Node.Action.Failed": "同名成员技能练习已停止，请核对当前页面及任务日志。"}
+    },
+    "SameMemberSkillTab": {
+        "recognition": "OCR", "roi": [34, 456, 166, 82], "expected": "^技能练习$"
+    },
+    "SameMemberSkillListFilter": {
+        "recognition": "OCR", "roi": [330, 110, 415, 40],
+        "expected": "^仅显示有同名成员可进行技能练习的成员$"
+    },
+    "SameMemberSkillEmptyList": {
+        "recognition": "OCR", "roi": [470, 371, 450, 72],
+        "expected": "^(没有可以进行技能练习的成员|该筛选条件下无合适的成员)[。.!！]?$"
+    },
+    "SameMemberSkillPage": {
+        "recognition": "And", "all_of": [
+            {"recognition": "OCR", "roi": [115, 45, 260, 48], "expected": "^技能练习$"},
+            {"recognition": "OCR", "roi": [647, 122, 104, 43], "expected": "^休息室$"},
+            {"recognition": "OCR", "roi": [750, 122, 125, 43], "only_rec": true, "expected": "^技能练习券$"}
+        ]
+    },
+    "SameMemberSkillBonus": {
+        "recognition": "OCR", "roi": [652, 188, 503, 373], "expected": "^相同成员加成$"
+    },
+    "SameMemberSkillText": {
+        "recognition": "OCR", "expected": ".+"
+    },
+    "SameMemberSkillCurrent": {
+        "recognition": "OCR", "roi": [230, 425, 95, 40], "expected": "^(?:Lv\\.?\\s*)?[1-5]\\s*[/／]\\s*5$"
+    },
+    "SameMemberSkillProposed": {
+        "recognition": "OCR", "roi": [375, 425, 97, 40],
+        "expected": "^(?:[1-5]|[/／]\\s*5|[1-5]\\s*[/／]\\s*5)$"
+    },
+    "SameMemberSkillExp": {
+        "recognition": "OCR", "roi": [235, 475, 126, 30], "expected": "^[0-9]{1,6}$"
+    },
+    "SameMemberSkillReset": {
+        "recognition": "OCR", "roi": [646, 608, 115, 67], "expected": "^重置$"
+    },
+    "SameMemberSkillOpenConfirm": {
+        "recognition": "OCR", "roi": [967, 613, 215, 61], "expected": "^确定$"
+    },
+    "SameMemberSkillConfirmTitle": {
+        "recognition": "OCR", "roi": [377, 150, 175, 46], "expected": "^确认$"
+    },
+    "SameMemberSkillConfirmBody": {
+        "recognition": "OCR", "roi": [367, 220, 534, 268], "expected": ".+"
+    },
+    "SameMemberSkillCancel": {
+        "recognition": "OCR", "roi": [391, 490, 238, 69], "expected": "^取消$"
+    },
+    "SameMemberSkillCommit": {
+        "recognition": "OCR", "roi": [653, 490, 238, 69], "expected": "^确定$"
+    },
+    "SameMemberSkillResult": {
+        "recognition": "And", "all_of": [
+            {"recognition": "OCR", "roi": [737, 96, 339, 90], "expected": "^技能练习$"},
+            {"recognition": "OCR", "roi": [738, 172, 311, 84], "expected": "^成功[！!]?$"}
+        ]
+    },
+    "SameMemberSkillResultOK": {
+        "recognition": "OCR", "roi": [777, 530, 225, 75], "expected": "^确定$"
+    }
+}

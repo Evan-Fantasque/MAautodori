@@ -1,6 +1,6 @@
 import logging
 import time
-from collections import deque
+from collections import Counter, deque
 
 
 FAILURE_CHECK_INTERVAL = 3.0
@@ -11,7 +11,7 @@ MIN_STOP_CHECK_GAP = 0.012
 
 def play_native_actions(
     controller, actions, stop_event, rpc_lock, *, skip_late=False,
-    is_stopping=None, check_failure=None,
+    is_stopping=None, check_failure=None, diagnostics=None,
 ):
     """Send chart touches at their original relative times through MaaFramework."""
     touches = [action for action in actions if action["type"] != "wait"]
@@ -128,6 +128,18 @@ def play_native_actions(
                 if not controller.post_touch_up(contact).wait().succeeded:
                     logger.warning("触点 %s 未能抬起。", contact)
                     failed = True
+
+    if diagnostics is not None:
+        diagnostics.record(
+            "touch_summary",
+            planned_touch_count=len(touches),
+            touch_types=dict(sorted(Counter(action["type"] for action in touches).items())),
+            max_submit_lateness_ms=round(peak_lateness * 1000, 3),
+            failure_check_count=failure_checks,
+            max_failure_check_ms=round(peak_failure_check * 1000, 3),
+            skipped_touch_count=skipped,
+            failed=failed,
+        )
 
     logger.info("MaaFW 触控最大提交延迟 %.1f ms。", peak_lateness * 1000)
     if check_failure is not None:

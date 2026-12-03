@@ -75,9 +75,12 @@ def monitor_failure_thread(context, controller, state, stop_event, playback_star
     finally:
         logging.info("Monitor thread terminated.")
 
-def play_song(context: Context, controller, state, stop_event, playback_started_event, rpc_lock, *, skip_late=False) -> bool:
+def play_song(context: Context, controller, state, stop_event, playback_started_event, rpc_lock, *, skip_late=False,
+              diagnostics=None) -> bool:
 
     logging.info("Start play")
+    if diagnostics is not None:
+        diagnostics.record("playback_started")
     state.clear_cmd_log()
     state.reset_for_new_task()
 
@@ -122,6 +125,8 @@ def play_song(context: Context, controller, state, stop_event, playback_started_
             pause_visible = match_play_screen(context, controller, "PlayPauseReady")
         if pause_visible:
             logging.info("Pause button detected, waiting for screen frozen.")
+            if diagnostics is not None:
+                diagnostics.record("game_ready")
             break
         if time.monotonic() >= wait_deadline:
             logging.error("Waiting for pause button timed out.")
@@ -130,7 +135,8 @@ def play_song(context: Context, controller, state, stop_event, playback_started_
 
     if native:
         if not wait_native_first_note(
-            controller, state.current_chart, stop_event, rpc_lock, is_stopping=is_stopping
+            controller, state.current_chart, stop_event, rpc_lock, is_stopping=is_stopping,
+            diagnostics=diagnostics,
         ):
             return False
 
@@ -139,12 +145,12 @@ def play_song(context: Context, controller, state, stop_event, playback_started_
 
         complete = play_native_actions(
             controller, state.current_chart.actions, stop_event, rpc_lock, skip_late=skip_late,
-            is_stopping=is_stopping, check_failure=check_failure,
+            is_stopping=is_stopping, check_failure=check_failure, diagnostics=diagnostics,
         )
         return (
             complete and not stop_event.wait(2) and not is_stopping() and not check_failure()
         )
-    if not wait_first_note(state, stop_event):
+    if not wait_first_note(state, stop_event, diagnostics=diagnostics):
         return False
 
     while True:
@@ -172,7 +178,7 @@ def play_song(context: Context, controller, state, stop_event, playback_started_
     return True
 
 
-def wait_native_first_note(controller, chart, stop_event, rpc_lock, *, is_stopping=None):
+def wait_native_first_note(controller, chart, stop_event, rpc_lock, *, is_stopping=None, diagnostics=None):
     first = next((action for action in chart.actions if action["type"] == "down"), None)
     if first is None:
         return False
@@ -237,6 +243,9 @@ def wait_native_first_note(controller, chart, stop_event, rpc_lock, *, is_stoppi
                         if 0 < crossing <= 0.18:
                             # The lower strip is just above the line and detects the leading edge.
                             delay = min(0.035, max(0.012, crossing * 0.7 + 0.005))
+                            if diagnostics is not None:
+                                diagnostics.record("first_note_gate", crossing_ms=round(crossing * 1000, 2),
+                                                   start_delay_ms=round(delay * 1000, 2))
                             logging.info("First note crossed both lane strips; starting native timing.")
                             return not stop_event.wait(delay)
 
@@ -246,7 +255,7 @@ def wait_native_first_note(controller, chart, stop_event, rpc_lock, *, is_stoppi
     return False
 
 
-def wait_first_note(state: StateCore.MAautodoriState, stop_event):
+def wait_first_note(state: StateCore.MAautodoriState, stop_event, *, diagnostics=None):
     last_color = None
     waited_frames = 0
     info = get_runtime_info(state.player.resolution)["wait_first"]
@@ -275,6 +284,9 @@ def wait_first_note(state: StateCore.MAautodoriState, stop_event):
 
                 if change_score > STABLE_THRESHOLD:
                     if freezed:
+                        if diagnostics is not None:
+                            diagnostics.record("first_note_gate", detection="legacy_photogate",
+                                               start_delay_ms=PHOTOGATE_LATENCY)
                         logging.info("First note detected, starting playback.")
                         time.sleep(PHOTOGATE_LATENCY / 1000)
                         return True

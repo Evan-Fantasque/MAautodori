@@ -1,0 +1,43 @@
+{
+  "FCMining": {
+    "action": "Custom",
+    "custom_action": "FCMining",
+    "focus": {
+      "Node.Action.Failed": "FC 挖矿停止。请查看日志和当前游戏画面。",
+      "Node.Action.Succeeded": "FC 挖矿完成或达到演出次数上限。"
+    }
+  },
+  "FCMiningSaveResult": {
+    "recognition": "DirectHit",
+    "action": "Custom",
+    "custom_action": "SavePlayResult",
+    "custom_action_param": {"succeed": true},
+    "timeout": 6000,
+    "on_error": ["stop"]
+  },
+  "FCMiningFilterPanel": {
+    "recognition": "OCR",
+    "roi": [710, 20, 164, 42],
+    "expected": "^乐曲筛选$"
+  },
+  "FCMiningFilterClose": {
+    "recognition": "OCR",
+    "roi": [861, 621, 205, 66],
+    "expected": "^关闭$"
+  },
+  "FCMiningFilterScroll": {
+    "action": "Swipe",
+    "begin": [1190, 555],
+    "end": [1190, 190],
+    "duration": 360,
+    "pre_delay": 0,
+    "post_delay": 250
+  },
+  "FCMiningFilterNoFC": {
+    "recognition": "OCR",
+    "only_rec": false,
+    "roi": [725, 80, 127, 530],
+    "replace": [["\\s", ""]],
+    "expected": "^未FULL(?:COMBO)?$"
+  }
+}

@@ -17,12 +17,12 @@ def _remaining(context, image):
     return int(result.text[2]) if result else None
 
 
-def finish_pull(context):
+def finish_pull(context, *, return_step="DailyRecruitBack", return_node="DailyRecruitBanner"):
     return (
         reached(context, "DailyRecruitReveal", "DailyRecruitResult", reset_hits=(
             "DailyRecruitCut", "DailyRecruitSkip", "DailyRecruitCard",
         ))
-        and reached(context, "DailyRecruitBack", "DailyRecruitBanner", reset_hits=(
+        and reached(context, return_step, return_node, reset_hits=(
             "DailyRecruitRewardOK", "DailyRecruitResultOK",
         ))
     )

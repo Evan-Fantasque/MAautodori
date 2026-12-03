@@ -67,7 +67,25 @@
         },
         {
             "name": "自由演出（单曲）",
-            "entry": "ui_simplified_entry"
+            "entry": "FreeSingle",
+            "option": ["自由演出曲目", "难度", "单人随机偏差", "避免FC"]
+        },
+        {
+            "name": "演出预先设置",
+            "entry": "LivePreset",
+            "description": "设置自由演出的用火档位，确认自动演出和演奏模式关闭后返回主页。",
+            "option": ["预设用火"]
+        },
+        {
+            "name": "指定谱面直接演出",
+            "entry": "DirectFreeLive",
+            "description": "在已选好歌曲的普通自由演出编队页启动。核对谱面和用火预览后演出一场，停在结算页。",
+            "option": ["直打曲目核对", "单人随机偏差", "避免FC"]
+        },
+        {
+            "name": "更新歌曲列表",
+            "entry": "RefreshSongCatalog",
+            "description": "下载并核对 Bestdori 国服歌曲列表，成功后替换本地缓存。"
         },
         {
             "name": "挑战演出",
@@ -80,6 +98,13 @@
             "entry": "StageChallenge",
             "description": "从主菜单进入舞台挑战，也可接续已选关或已编队的页面。按当前关卡、难度和用火设置打一场。",
             "option": ["舞台类型", "舞台推荐编组", "舞台区域道具"]
+        },
+        {
+            "name": "舞台挑战（连续）",
+            "label": "舞台挑战（连续）（可靠性未验证）",
+            "entry": "StageChallengeTraverse",
+            "description": "依次演出已解锁的目标关卡，每关尝试一次。使用游戏当前用火设置。",
+            "option": ["舞台类型", "舞台目标", "舞台场数上限", "舞台推荐编组", "舞台区域道具"]
         },
         {
             "name": "每日清火＋免费三抽",
@@ -99,9 +124,76 @@
             "description": "领完当天剩余的免费演出招募次数。需要先完成演出时停止。"
         },
         {
+            "name": "活动免费招募",
+            "entry": "EventRecruit",
+            "description": "扫描活动卡池的免费招募。默认预览，执行时仅提交明确免费、不会消耗星石的招募。",
+            "option": ["活动免费招募方式"]
+        },
+        {
+            "name": "领取礼物",
+            "entry": "ClaimRewards",
+            "description": "一键领取礼物箱中未领取的礼物。遇到未识别的窗口时停止。",
+            "pipeline_override": {"ClaimRewards": {"attach": {"kind": "gifts"}}}
+        },
+        {
+            "name": "领取任务奖励",
+            "entry": "ClaimRewards",
+            "description": "优先检查有红点的分类，复核不确定的标记，可选择逐类完整检查。",
+            "option": ["任务奖励扫描"],
+            "pipeline_override": {"ClaimRewards": {"attach": {"kind": "missions"}}}
+        },
+        {
+            "name": "同名成员技能升级",
+            "label": "同名成员技能升级（可靠性未验证）",
+            "entry": "SameMemberSkill",
+            "description": "默认预览一名成员。执行时只使用已确认有同名加成的休息室卡片。",
+            "option": ["同名技能目标", "同名技能方式"]
+        },
+        {
+            "name": "成员练习券预览",
+            "entry": "MemberPracticePreview",
+            "description": "手动打开目标成员的练习页后开始。查看推荐经验和预计等级，随后重置选择。"
+        },
+        {
+            "name": "米歇尔贴纸交换",
+            "label": "米歇尔贴纸交换（可靠性未验证）",
+            "entry": "MichelleExchange",
+            "description": "预览一个分类中的交换项目。提交需指定完整名称并核对贴纸和余额，每次最多一件。",
+            "option": ["贴纸交换分类", "贴纸交换项目", "贴纸交换方式"]
+        },
+        {
+            "name": "3D演出服饰解锁",
+            "label": "3D演出服饰解锁（可靠性未验证）",
+            "entry": "CostumePreview",
+            "description": "检查指定角色的首屏锁定服装。默认预览并取消，解锁时须指定完整服装名和两项费用上限。",
+            "option": ["服饰预览目标", "服饰解锁方式"]
+        },
+        {
             "name": "自由演出（挖矿）",
             "entry": "select_song",
             "option": ["检查火焰"]
+        },
+        {
+            "name": "挖矿（成员小故事）",
+            "entry": "MemberStories",
+            "description": "按星级检查未读小故事与回忆小故事，默认只预览。阅读模式可另行允许一次经核对的低成本解锁。",
+            "option": ["成员故事星级", "成员故事类型", "成员故事执行方式", "故事素材解锁", "成员故事扫描上限"],
+            "pipeline_override": {
+                "MemberStories": {"attach": {"stories": false, "memories": false}},
+                "MemberStoryStar1": {"attach": {"enabled": false}},
+                "MemberStoryStar2": {"attach": {"enabled": false}},
+                "MemberStoryStar3": {"attach": {"enabled": false}},
+                "MemberStoryStar4": {"attach": {"enabled": false}},
+                "MemberStoryStar5": {"attach": {"enabled": false}}
+            }
+        },
+        {
+            "name": "自由演出（未 FC 挖矿）",
+            "label": "自由演出（未 FC 挖矿）（可靠性未验证）",
+            "entry": "FCMining",
+            "description": "按从易到难的顺序筛选所选难度中尚未 FULL COMBO 的曲目，以 0 火演出。场数上限由所有难度共用。",
+            "option": ["FC挖矿难度", "FC挖矿设置"],
+            "pipeline_override": {"FCMining": {"attach": {"difficulty_queue": true}}}
         },
         {
             "name": "巡回演出",
@@ -120,6 +212,174 @@
         {"name": "rhythm", "label": "打歌", "option": ["打歌触控链路"]}
     ],
     "option": {
+        "服饰预览目标": {
+            "type": "input",
+            "inputs": [
+                {"name": "character", "label": "角色名", "default": ""},
+                {"name": "costume", "label": "完整服装名称（预览可留空）", "default": ""},
+                {"name": "kits", "label": "裁缝套装上限", "default": "0", "pipeline_type": "int", "verify": "^(0|[1-9][0-9]{0,4})$"},
+                {"name": "coins", "label": "金币上限", "default": "0", "pipeline_type": "int", "verify": "^(0|[1-9][0-9]{0,8})$"}
+            ],
+            "pipeline_override": {"CostumePreview": {"attach": {
+                "character": "{character}", "costume": "{costume}", "max_kits": "{kits}", "max_coins": "{coins}"
+            }}}
+        },
+        "服饰解锁方式": {
+            "type": "select",
+            "default_case": "预览并取消",
+            "cases": [
+                {"name": "预览并取消"},
+                {"name": "核对费用后解锁", "pipeline_override": {"CostumePreview": {"attach": {"allow_unlock": true}}}}
+            ]
+        },
+        "同名技能目标": {
+            "type": "input",
+            "inputs": [
+                {"name": "target", "label": "卡面名 / 角色名（已打开目标时可留空）", "default": ""},
+                {"name": "cards", "label": "最多同名卡数", "default": "1", "pipeline_type": "int", "verify": "^[1-3]$"}
+            ],
+            "pipeline_override": {"SameMemberSkill": {"attach": {"target": "{target}", "max_cards": "{cards}"}}}
+        },
+        "同名技能方式": {
+            "type": "select",
+            "default_case": "预览并取消",
+            "cases": [
+                {"name": "预览并取消", "pipeline_override": {"SameMemberSkill": {"attach": {"mode": "preview"}}}},
+                {"name": "消耗同名卡升级", "pipeline_override": {"SameMemberSkill": {"attach": {"mode": "apply"}}}}
+            ]
+        },
+        "贴纸交换分类": {
+            "type": "select",
+            "default_case": "成员",
+            "cases": [
+                {"name": "成员", "pipeline_override": {"MX_ExchangeOptions": {"attach": {"category": "成员"}}}},
+                {"name": "表情", "pipeline_override": {"MX_ExchangeOptions": {"attach": {"category": "表情"}}}},
+                {"name": "服装", "pipeline_override": {"MX_ExchangeOptions": {"attach": {"category": "服装"}}}},
+                {"name": "背景", "pipeline_override": {"MX_ExchangeOptions": {"attach": {"category": "背景"}}}},
+                {"name": "其他", "pipeline_override": {"MX_ExchangeOptions": {"attach": {"category": "其他"}}}}
+            ]
+        },
+        "贴纸交换项目": {
+            "type": "input",
+            "inputs": [{"name": "item", "label": "完整项目名称（预览可留空）", "default": ""}],
+            "pipeline_override": {"MX_ExchangeOptions": {"attach": {"item_text": "{item}"}}}
+        },
+        "贴纸交换方式": {
+            "type": "select",
+            "default_case": "预览并取消",
+            "cases": [
+                {"name": "预览并取消", "pipeline_override": {"MX_ExchangeOptions": {"attach": {"execute": false}}}},
+                {"name": "确认贴纸后交换", "pipeline_override": {"MX_ExchangeOptions": {"attach": {"execute": true}}}}
+            ]
+        },
+        "单人随机偏差": {
+            "type": "select",
+            "description": "实验性设置。给普通单键加入小幅时间和横向偏差，保留首音、同按时差和长条。",
+            "default_case": "关闭",
+            "cases": [
+                {"name": "关闭"},
+                {"name": "极小偏差", "pipeline_override": {
+                    "FreeSingle": {"attach": {"variation": "precise"}}, "DirectFreeLive": {"attach": {"variation": "precise"}}
+                }},
+                {"name": "轻微偏差", "pipeline_override": {
+                    "FreeSingle": {"attach": {"variation": "small"}}, "DirectFreeLive": {"attach": {"variation": "small"}}
+                }}
+            ]
+        },
+        "避免FC": {
+            "type": "switch",
+            "description": "实验性设置。跳过首音之后的最后一个可独立处理的普通键，会主动影响成绩。",
+            "default_case": "No",
+            "cases": [
+                {"name": "Yes", "pipeline_override": {
+                    "FreeSingle": {"attach": {"avoid_full_combo": true}}, "DirectFreeLive": {"attach": {"avoid_full_combo": true}}
+                }},
+                {"name": "No"}
+            ]
+        },
+        "预设用火": {
+            "type": "select",
+            "default_case": "0火",
+            "cases": [
+                {"name": "0火", "pipeline_override": {"LivePreset": {"attach": {"boost": 0}}}},
+                {"name": "1火", "pipeline_override": {"LivePreset": {"attach": {"boost": 1}}}},
+                {"name": "2火", "pipeline_override": {"LivePreset": {"attach": {"boost": 2}}}},
+                {"name": "3火", "pipeline_override": {"LivePreset": {"attach": {"boost": 3}}}}
+            ]
+        },
+        "直打曲目核对": {
+            "type": "input",
+            "inputs": [{"name": "song", "label": "完整曲名或 #曲目ID（留空识别当前编队）", "default": ""}],
+            "pipeline_override": {"DirectFreeLive": {"custom_action_param": {"title": "{song}"}}}
+        },
+        "成员故事星级": {
+            "type": "checkbox",
+            "default_case": ["1星", "2星", "3星"],
+            "cases": [
+                {"name": "1星", "pipeline_override": {"MemberStoryStar1": {"attach": {"enabled": true}}}},
+                {"name": "2星", "pipeline_override": {"MemberStoryStar2": {"attach": {"enabled": true}}}},
+                {"name": "3星", "pipeline_override": {"MemberStoryStar3": {"attach": {"enabled": true}}}},
+                {"name": "4星", "pipeline_override": {"MemberStoryStar4": {"attach": {"enabled": true}}}},
+                {"name": "5星", "pipeline_override": {"MemberStoryStar5": {"attach": {"enabled": true}}}}
+            ]
+        },
+        "成员故事类型": {
+            "type": "checkbox",
+            "default_case": ["小故事", "回忆小故事"],
+            "cases": [
+                {"name": "小故事", "pipeline_override": {"MemberStories": {"attach": {"stories": true}}}},
+                {"name": "回忆小故事", "pipeline_override": {"MemberStories": {"attach": {"memories": true}}}}
+            ]
+        },
+        "成员故事执行方式": {
+            "type": "select",
+            "default_case": "预览",
+            "cases": [
+                {"name": "预览", "pipeline_override": {"MemberStories": {"attach": {"mode": "preview"}}}},
+                {"name": "阅读已解锁故事", "pipeline_override": {"MemberStories": {"attach": {"mode": "read"}}}}
+            ]
+        },
+        "故事素材解锁": {
+            "type": "switch",
+            "description": "阅读模式下，本次最多解锁一个仅需 10 个以内绿色碎片的普通故事。",
+            "default_case": "No",
+            "cases": [
+                {"name": "Yes", "pipeline_override": {"MemberStories": {"attach": {"unlock": true}}}},
+                {"name": "No"}
+            ]
+        },
+        "成员故事扫描上限": {
+            "type": "input",
+            "inputs": [{"name": "cards", "label": "每种故事最多检查成员数", "default": "20", "pipeline_type": "int", "verify": "^(?:[1-9]|[1-4][0-9]|50)$"}],
+            "pipeline_override": {"MemberStories": {"attach": {"max_cards": "{cards}"}}}
+        },
+        "活动免费招募方式": {
+            "type": "select",
+            "default_case": "预览",
+            "cases": [
+                {"name": "预览", "pipeline_override": {"ER_ExecutionOptions": {"attach": {"execute": false}}}},
+                {"name": "领取已确认免费招募", "pipeline_override": {"ER_ExecutionOptions": {"attach": {"execute": true}}}}
+            ]
+        },
+        "FC挖矿难度": {
+            "type": "checkbox",
+            "default_case": ["EXPERT"],
+            "cases": [
+                {"name": "EASY", "pipeline_override": {"FCMining": {"attach": {"fc_EASY": true}}}},
+                {"name": "NORMAL", "pipeline_override": {"FCMining": {"attach": {"fc_NORMAL": true}}}},
+                {"name": "HARD", "pipeline_override": {"FCMining": {"attach": {"fc_HARD": true}}}},
+                {"name": "EXPERT", "pipeline_override": {"FCMining": {"attach": {"fc_EXPERT": true}}}},
+                {"name": "SPECIAL", "pipeline_override": {"FCMining": {"attach": {"fc_SPECIAL": true}}}}
+            ]
+        },
+        "任务奖励扫描": {
+            "type": "select",
+            "default_case": "红点优先",
+            "cases": [
+                {"name": "红点优先", "pipeline_override": {"ClaimRewards": {"attach": {"complete": false}}}},
+                {"name": "完整检查", "pipeline_override": {"ClaimRewards": {"attach": {"complete": true}}}}
+            ]
+        },
         "打歌触控链路": {
             "type": "select",
             "description": "用于自由演出、挑战演出、舞台挑战及每日清火的打歌环节。EvATive7 使用设备执行反馈补偿延迟。",
@@ -137,24 +397,56 @@
         },
         "挑战曲目": {
             "type": "input",
-            "inputs": [{"name": "song", "label": "完整曲名（留空沿用当前曲目）", "default": ""}],
+            "inputs": [{"name": "song", "label": "完整曲名或 #曲目ID（留空沿用当前曲目）", "default": ""}],
             "pipeline_override": {"ChallengeLive": {"custom_action_param": {"title": "{song}"}}}
+        },
+        "自由演出曲目": {
+            "type": "input",
+            "inputs": [{"name": "song", "label": "完整曲名或 #曲目ID（留空沿用编队页面）", "default": ""}],
+            "pipeline_override": {"FreeSingle": {"custom_action_param": {"title": "{song}"}}}
         },
         "舞台类型": {
             "type": "select",
-            "description": "从主菜单进入时选择目录。已在舞台选关或编队页时沿用当前关卡。",
+            "description": "选择主舞台或特别舞台。单场任务可接续当前关卡。",
             "default_case": "主舞台",
             "cases": [
-                {"name": "主舞台", "pipeline_override": {"StageChallenge": {"attach": {"special": false}}}},
-                {"name": "特别舞台", "pipeline_override": {"StageChallenge": {"attach": {"special": true}}}}
+                {"name": "主舞台", "pipeline_override": {
+                    "StageChallenge": {"attach": {"special": false}}, "StageChallengeTraverse": {"attach": {"special": false}}
+                }},
+                {"name": "特别舞台", "pipeline_override": {
+                    "StageChallenge": {"attach": {"special": true}}, "StageChallengeTraverse": {"attach": {"special": true}}
+                }}
             ]
+        },
+        "舞台目标": {
+            "type": "select",
+            "default_case": "未完成",
+            "cases": [
+                {"name": "未完成", "pipeline_override": {"StageChallengeTraverse": {"attach": {"target": "uncleared"}}}},
+                {"name": "未满星", "pipeline_override": {"StageChallengeTraverse": {"attach": {"target": "not_full_stars"}}}}
+            ]
+        },
+        "舞台场数上限": {
+            "type": "input",
+            "inputs": [{"name": "rounds", "label": "最多演出场数", "default": "3", "pipeline_type": "int", "verify": "^[1-9][0-9]{0,2}$"}],
+            "pipeline_override": {"StageChallengeTraverse": {"attach": {"max_rounds": "{rounds}"}}}
+        },
+        "FC挖矿设置": {
+            "type": "input",
+            "inputs": [
+                {"name": "max_plays", "label": "最多演出场数（1～100）", "default": "10", "pipeline_type": "int", "verify": "^(?:[1-9][0-9]?|100)$"},
+                {"name": "attempts_per_chart", "label": "每张谱面的尝试次数（1～3）", "default": "1", "pipeline_type": "int", "verify": "^[1-3]$"}
+            ],
+            "pipeline_override": {"FCMining": {"attach": {"max_plays": "{max_plays}", "attempts_per_chart": "{attempts_per_chart}"}}}
         },
         "舞台推荐编组": {
             "type": "switch",
             "description": "开演前使用游戏的舞台推荐编组。关闭时沿用当前乐队。",
             "default_case": "No",
             "cases": [
-                {"name": "Yes", "pipeline_override": {"StageChallenge": {"attach": {"recommend": true}}}},
+                {"name": "Yes", "pipeline_override": {
+                    "StageChallenge": {"attach": {"recommend": true}}, "StageChallengeTraverse": {"attach": {"recommend": true}}
+                }},
                 {"name": "No"}
             ]
         },
@@ -163,14 +455,17 @@
             "description": "游戏提示时确认更换为推荐区域道具，会改变当前道具摆放。关闭时停在确认窗口。",
             "default_case": "No",
             "cases": [
-                {"name": "Yes", "pipeline_override": {"StageChallenge": {"attach": {"change_area_items": true}}}},
+                {"name": "Yes", "pipeline_override": {
+                    "StageChallenge": {"attach": {"change_area_items": true}},
+                    "StageChallengeTraverse": {"attach": {"change_area_items": true}}
+                }},
                 {"name": "No"}
             ]
         },
         "清火设置": {
             "type": "input",
             "inputs": [
-                {"name": "song", "label": "完整曲名", "default": "SAVIOR OF SONG", "verify": "^.*\\S.*$"}
+                {"name": "song", "label": "完整曲名或 #曲目ID", "default": "SAVIOR OF SONG", "verify": "^.*\\S.*$"}
             ],
             "pipeline_override": {
                 "DailyClear": {"custom_action_param": {"title": "{song}", "recruit_after": true}},
@@ -184,6 +479,8 @@
                 {
                     "name": "EASY",
                     "pipeline_override": {
+                        "FreeSingle": {"attach": {"difficulty": "EASY"}},
+                        "FCMining": {"attach": {"difficulty": "EASY"}},
                         "DailyClear": {"attach": {"difficulty": "EASY"}},
                         "DailyBurnBoost": {"attach": {"difficulty": "EASY"}},
                         "ChallengeLive": {"attach": {"difficulty": "EASY"}}
@@ -192,6 +489,8 @@
                 {
                     "name": "NORMAL",
                     "pipeline_override": {
+                        "FreeSingle": {"attach": {"difficulty": "NORMAL"}},
+                        "FCMining": {"attach": {"difficulty": "NORMAL"}},
                         "DailyClear": {"attach": {"difficulty": "NORMAL"}},
                         "DailyBurnBoost": {"attach": {"difficulty": "NORMAL"}},
                         "ChallengeLive": {"attach": {"difficulty": "NORMAL"}}
@@ -200,6 +499,8 @@
                 {
                     "name": "HARD",
                     "pipeline_override": {
+                        "FreeSingle": {"attach": {"difficulty": "HARD"}},
+                        "FCMining": {"attach": {"difficulty": "HARD"}},
                         "DailyClear": {"attach": {"difficulty": "HARD"}},
                         "DailyBurnBoost": {"attach": {"difficulty": "HARD"}},
                         "ChallengeLive": {"attach": {"difficulty": "HARD"}}
@@ -208,6 +509,8 @@
                 {
                     "name": "EXPERT",
                     "pipeline_override": {
+                        "FreeSingle": {"attach": {"difficulty": "EXPERT"}},
+                        "FCMining": {"attach": {"difficulty": "EXPERT"}},
                         "DailyClear": {"attach": {"difficulty": "EXPERT"}},
                         "DailyBurnBoost": {"attach": {"difficulty": "EXPERT"}},
                         "ChallengeLive": {"attach": {"difficulty": "EXPERT"}}
@@ -216,6 +519,8 @@
                 {
                     "name": "SPECIAL",
                     "pipeline_override": {
+                        "FreeSingle": {"attach": {"difficulty": "SPECIAL"}},
+                        "FCMining": {"attach": {"difficulty": "SPECIAL"}},
                         "DailyClear": {"attach": {"difficulty": "SPECIAL"}},
                         "DailyBurnBoost": {"attach": {"difficulty": "SPECIAL"}},
                         "ChallengeLive": {"attach": {"difficulty": "SPECIAL"}}

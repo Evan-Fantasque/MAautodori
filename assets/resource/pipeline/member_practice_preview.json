@@ -1,0 +1,42 @@
+{
+    "MemberPracticePreview": {
+        "action": "Custom", "custom_action": "MemberPracticePreview",
+        "focus": {"Node.Action.Failed": "成员练习预览已停止，请核对当前页面及任务日志。"}
+    },
+    "MemberPracticePreviewPage": {
+        "recognition": "And", "all_of": [
+            {"recognition": "OCR", "roi": [112, 12, 90, 40], "expected": "^乐队$"},
+            {"recognition": "OCR", "roi": [112, 44, 115, 46], "expected": "^练习$"}
+        ]
+    },
+    "MemberPracticePreviewIdentity": {
+        "recognition": "OCR", "roi": [284, 152, 150, 76], "expected": "^.+$"
+    },
+    "MemberPracticePreviewText": {"recognition": "OCR", "expected": "^.+$"},
+    "MemberPracticePreviewCurrentLevel": {
+        "recognition": "OCR", "roi": [225, 455, 125, 43],
+        "expected": "^Lv\\.?\\s*[0-9]+\\s*[/／]\\s*[0-9]+$"
+    },
+    "MemberPracticePreviewProposedLevel": {
+        "recognition": "OCR", "roi": [377, 454, 95, 43],
+        "expected": "^[0-9]+\\s*[/／]\\s*[0-9]+$"
+    },
+    "MemberPracticePreviewSelectedExp": {
+        "recognition": "OCR", "roi": [225, 500, 90, 44], "expected": "^[0-9]{1,6}$"
+    },
+    "MemberPracticePreviewTicketSingle": {
+        "recognition": "OCR", "roi": [780, 140, 180, 42], "expected": "^练习券[（(]单张[）)]$"
+    },
+    "MemberPracticePreviewTicketDouble": {
+        "recognition": "OCR", "roi": [780, 295, 190, 42], "expected": "^练习券[（(]双连张[）)]$"
+    },
+    "MemberPracticePreviewTicketTriple": {
+        "recognition": "OCR", "roi": [780, 452, 190, 42], "expected": "^练习券[（(]三连张[）)]$"
+    },
+    "MemberPracticePreviewRecommend": {
+        "recognition": "OCR", "roi": [780, 604, 160, 76], "expected": "^推荐$"
+    },
+    "MemberPracticePreviewReset": {
+        "recognition": "OCR", "roi": [650, 604, 125, 76], "expected": "^重置$"
+    }
+}

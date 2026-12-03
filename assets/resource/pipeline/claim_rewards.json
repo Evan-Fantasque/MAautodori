@@ -1,0 +1,57 @@
+{
+    "ClaimRewards": {
+        "action": "Custom", "custom_action": "ClaimRewards",
+        "focus": {"Node.Action.Failed": "奖励领取已停止，请检查当前画面和日志。"}
+    },
+    "RewardGiftPage": {
+        "recognition": "And", "all_of": [
+            {"recognition": "OCR", "roi": [110, 13, 200, 40], "expected": "^礼物$"},
+            {"recognition": "OCR", "roi": [110, 50, 160, 40], "expected": "^[一—-]?览$"},
+            {"recognition": "OCR", "roi": [190, 112, 170, 46], "expected": "^未领取$"}
+        ]
+    },
+    "RewardMissionPage": {
+        "recognition": "And", "all_of": [
+            {"recognition": "OCR", "roi": [110, 13, 200, 40], "expected": "^任务$"},
+            {"recognition": "OCR", "roi": [110, 50, 160, 40], "expected": "^[一—-]?览$"}
+        ]
+    },
+    "RewardGiftEntry": {
+        "recognition": "And", "all_of": [
+            "StartupHomeReady",
+            {"recognition": "TemplateMatch", "template": "claim_rewards/gift_entry.png", "roi": [1195, 235, 75, 55], "threshold": 0.86}
+        ],
+        "box_index": 1, "action": "Click", "post_delay": 700, "max_hit": 3,
+        "next": ["RewardGiftPage", "RewardGiftEntry"], "timeout": 8000
+    },
+    "RewardMissionEntry": {
+        "recognition": "And", "all_of": [
+            "StartupHomeReady",
+            {"recognition": "TemplateMatch", "template": "claim_rewards/mission_entry.png", "roi": [1195, 330, 75, 60], "threshold": 0.86}
+        ],
+        "box_index": 1, "action": "Click", "post_delay": 700, "max_hit": 3,
+        "next": ["RewardMissionPage", "RewardMissionEntry"], "timeout": 8000
+    },
+    "RewardGiftEmpty": {"recognition": "OCR", "roi": [325, 265, 650, 235], "expected": "^没有可领取的礼物[。.]?$"},
+    "RewardGiftUnclaimed": {"recognition": "OCR", "roi": [190, 112, 170, 46], "expected": "^未领取$"},
+    "RewardGiftClaim": {"recognition": "OCR", "roi": [990, 110, 190, 55], "expected": "^一键领取$"},
+    "RewardMissionClaim": {"recognition": "OCR", "roi": [1020, 105, 250, 190], "expected": "^(全部领取|一键领取)$"},
+    "RewardMissionTabs": {"recognition": "OCR", "roi": [75, 105, 175, 605]},
+    "RewardMissionPageNumber": {"recognition": "OCR", "roi": [880, 160, 100, 35], "expected": "^[0-9]+\\s*/\\s*[0-9]+$"},
+    "RewardMissionNoInvitation": {"recognition": "OCR", "roi": [700, 340, 570, 335], "expected": "^(创建邀请码|输入邀请码|此任务已被锁定)$"},
+    "RewardReceiptOK": {"recognition": "OCR", "roi": [500, 550, 285, 95], "expected": "^(OK|确定)$"},
+    "RewardReceipt": {
+        "recognition": "And", "all_of": [
+            {"recognition": "OCR", "roi": [350, 55, 560, 105], "expected": "^已完成一键领取$"},
+            "RewardReceiptOK"
+        ],
+        "box_index": 1
+    },
+    "RewardTabsUp": {"action": "Swipe", "begin": [150, 310], "end": [150, 570], "duration": 350, "post_delay": 500},
+    "RewardTabsDown": {"action": "Swipe", "begin": [150, 560], "end": [150, 320], "duration": 350, "post_delay": 500},
+    "RewardBackHome": {
+        "recognition": "Or", "any_of": ["RewardGiftPage", "RewardMissionPage"],
+        "action": "Click", "target": [20, 20, 64, 64], "post_delay": 700, "max_hit": 3,
+        "next": ["StartupHomeReady", "RewardBackHome"], "timeout": 8000
+    }
+}

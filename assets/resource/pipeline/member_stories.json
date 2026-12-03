@@ -1,0 +1,93 @@
+{
+    "MemberStories": {
+        "action": "Custom", "custom_action": "MemberStories",
+        "attach": {"mode": "preview", "stories": true, "memories": true, "unlock": false, "max_cards": 20},
+        "focus": {"Node.Action.Failed": "成员小故事已停止，请查看当前画面及日志。"}
+    },
+    "MemberStoryStar1": {"attach": {"enabled": true}},
+    "MemberStoryStar2": {"attach": {"enabled": true}},
+    "MemberStoryStar3": {"attach": {"enabled": true}},
+    "MemberStoryStar4": {"attach": {"enabled": false}},
+    "MemberStoryStar5": {"attach": {"enabled": false}},
+    "MemberStoryBandEntry": {"recognition": "OCR", "roi": [788, 658, 129, 43], "expected": "^乐队$"},
+    "MemberStoryBandHome": {
+        "recognition": "And", "all_of": [
+            {"recognition": "OCR", "roi": [115, 18, 150, 32], "expected": "^乐队$"},
+            {"recognition": "OCR", "roi": [115, 49, 190, 42], "expected": "^主页$"}
+        ]
+    },
+    "MemberStoryTrainingEntry": {"recognition": "OCR", "roi": [950, 340, 220, 68], "expected": "^培养$"},
+    "MemberStoryTraining": {"recognition": "OCR", "roi": [116, 48, 190, 43], "expected": "^培养$"},
+    "MemberStoryListTab": {"recognition": "OCR", "roi": [10, 185, 211, 69], "expected": "^成员一览$"},
+    "MemberStoryFilterEntry": {
+        "recognition": "OCR", "roi": [934, 112, 170, 39],
+        "expected": "^(入手顺序|登记顺序|登场顺序|综合能力|演出|技巧|形象|稀有度|等级|技能等级|按技能排序|角色|星光等级|活动加成)$"
+    },
+    "MemberStoryFiltered": {"recognition": "OCR", "roi": [1044, 93, 72, 29], "expected": "^已筛选$"},
+    "MemberStoryFilterPanel": {"recognition": "OCR", "roi": [164, 49, 225, 42], "expected": "^成员显示$"},
+    "MemberStoryFilterType": {"recognition": "OCR", "roi": [167, 127, 88, 426], "expected": "^(种类|属性)$"},
+    "MemberStoryFilterRarity": {"recognition": "OCR", "roi": [167, 127, 113, 426], "expected": "^稀有度$"},
+    "MemberStoryFilterCharacters": {"recognition": "OCR", "roi": [189, 119, 132, 425], "expected": "^角色筛选$"},
+    "MemberStoryFilterAllCharacters": {"recognition": "OCR", "roi": [970, 119, 136, 425], "expected": "^选择全部$"},
+    "MemberStoryFilterLimits": {"recognition": "OCR", "roi": [189, 119, 132, 425], "expected": "^限制条件$"},
+    "MemberStoryFilterSkill": {"recognition": "OCR", "roi": [167, 119, 92, 435], "expected": "^技能$"},
+    "MemberStoryFilterStory": {"recognition": "OCR", "roi": [165, 119, 126, 435], "expected": "^小故事$"},
+    "MemberStoryFilterUnread": {"recognition": "OCR", "roi": [410, 119, 105, 435], "expected": "^未读$"},
+    "MemberStoryFilterMemoryUnread": {"recognition": "OCR", "roi": [620, 119, 141, 435], "expected": "^未读$"},
+    "MemberStoryFilterAnimation": {"recognition": "OCR", "roi": [165, 119, 126, 435], "expected": "^动画$"},
+    "MemberStoryFilterApply": {"recognition": "OCR", "roi": [653, 589, 237, 65], "expected": "^确定$"},
+    "MemberStoryFilterCancel": {"recognition": "OCR", "roi": [390, 589, 237, 65], "expected": "^取消$"},
+    "MemberStoryFilterScroll": {"action": "Swipe", "duration": 440, "post_delay": 430},
+    "MemberStoryListScroll": {"action": "Swipe", "duration": 550, "post_delay": 550},
+    "MemberStoryEmpty": {
+        "recognition": "OCR", "roi": [328, 296, 788, 294],
+        "expected": "^(没有(?:符合条件的|符合筛选条件的|可显示的)?成员|没有找到符合条件的成员|没有符合条件的成员)[。！!！]?$"
+    },
+    "MemberStoryDetail": {
+        "recognition": "And", "all_of": [
+            {"recognition": "OCR", "roi": [115, 46, 252, 43], "expected": "^成员详情$"},
+            {"recognition": "OCR", "roi": [650, 127, 270, 45], "expected": "^数值$"}
+        ]
+    },
+    "MemberStoryLoading": {"recognition": "OCR", "roi": [866, 599, 378, 78], "expected": "NOW\\s*LOADING"},
+    "MemberStorySmall": {"recognition": "OCR", "roi": [171, 592, 128, 27], "expected": "^小故事$"},
+    "MemberStoryMemory": {"recognition": "OCR", "roi": [400, 592, 160, 27], "expected": "^回忆小故事$"},
+    "MemberStoryText": {"recognition": "OCR", "expected": "^.+$"},
+    "MemberStoryUnlockTitle": {"recognition": "OCR", "roi": [371, 127, 330, 54], "expected": "^小故事解锁$"},
+    "MemberStoryUnlockCost": {
+        "recognition": "OCR", "roi": [533, 186, 217, 42], "expected": "^消耗以下道具$"
+    },
+    "MemberStoryUnlockPrompt": {
+        "recognition": "OCR", "roi": [482, 240, 329, 39], "expected": "^小故事.{2,}吗[？?]$"
+    },
+    "MemberStoryUnlockLevel": {
+        "recognition": "OCR", "roi": [495, 445, 293, 44], "expected": "^解锁等级\\s*[0-9]+\\s*级以上$"
+    },
+    "MemberStoryUnlockCount": {
+        "recognition": "OCR", "roi": [575, 393, 130, 36], "expected": "^[0-9]+\\s*[/／]\\s*[0-9]+$"
+    },
+    "MemberStoryUnlockSubmit": {"recognition": "OCR", "roi": [649, 510, 242, 66], "expected": "^解锁$"},
+    "MemberStoryUnlockCancel": {"recognition": "OCR", "roi": [390, 510, 242, 66], "expected": "^取消$"},
+    "MemberStoryVoice": {
+        "recognition": "And", "box_index": 1, "all_of": [
+            {"recognition": "OCR", "roi": [330, 100, 620, 330], "expected": "(语音|下载)"},
+            {"recognition": "OCR", "roi": [545, 545, 190, 70], "expected": "^无语音$"}
+        ]
+    },
+    "MemberStoryStatReward": {
+        "recognition": "And", "box_index": 4, "all_of": [
+            {"recognition": "OCR", "roi": [391, 93, 260, 46], "expected": "^(回忆)?小故事达成(奖励|报酬)$"},
+            {"recognition": "OCR", "roi": [469, 321, 81, 31], "expected": "^演出$"},
+            {"recognition": "OCR", "roi": [469, 351, 81, 31], "expected": "^技巧$"},
+            {"recognition": "OCR", "roi": [469, 381, 81, 32], "expected": "^形象$"},
+            {"recognition": "OCR", "roi": [521, 550, 241, 66], "expected": "^确定$"}
+        ]
+    },
+    "MemberStoryReward": {
+        "recognition": "And", "box_index": 2, "all_of": [
+            {"recognition": "OCR", "roi": [269, 120, 520, 49], "expected": "^(回忆)?小故事达成(奖励|报酬)$"},
+            {"recognition": "OCR", "roi": [460, 377, 358, 89], "expected": "^获得了?(奖励|报酬)[！!]?$"},
+            {"recognition": "OCR", "roi": [513, 508, 254, 72], "expected": "^确定$"}
+        ]
+    }
+}

@@ -1,11 +1,12 @@
 import json
 import logging
 
-from fuzzywuzzy import process
 from maa.context import Context
 from maa.custom_recognition import CustomRecognition
 
 from ..utils.StateCore import global_state
+from ..utils.SongCatalog import match_ocr, matching_songs
+from ..utils.MaaUI import recognize
 
 
 logger = logging.getLogger("SongRecognition")
@@ -33,32 +34,18 @@ class SongRecognition(CustomRecognition):
             return None
         text = recognition.best_result.text
         mode = global_state.live_mode
-        if mode not in ("medley_single", "free_single") and "full" in text.lower():
+        requested_id = params.get("song_id")
+        if not requested_id and mode not in ("medley_single", "free_single") and text.casefold().startswith("[full]"):
             return None
-
-        try:
-            song_ids = global_state.all_song_name_indexes
-            match = process.extractOne(text, song_ids.keys())
-        except Exception:
-            logger.exception("无法匹配曲库")
+        band = ""
+        if not requested_id and ocr_node == "PlaySelectSongTitle" and len(matching_songs(text)) > 1:
+            chosen_band = recognize(context, "SongPickerSelectedBand", argv.image)
+            band = chosen_band.text if chosen_band else ""
+        song = match_ocr(text, band=band, song_id=requested_id)
+        if not song:
+            logger.warning("无法唯一识别国服曲目 %r", text)
             return None
-        if not match:
-            return None
-
-        name, score = match
-        adjusted_score = score * min(len(text), len(name)) / max(len(text), len(name))
-        if adjusted_score <= 50:
-            return None
-
-        song_id = song_ids[name]
-        if mode == "free_single":
-            if global_state.is_full_song:
-                name = "[FULL] " + name
-            elif global_state.is_high_difficulty:
-                name = "[超高難易度 SPECIAL] " + name
-
-        if name.startswith("[FULL]") and not global_state.is_full_song:
-            return None
+        name, song_id = song.title, song.id
         if mode == "full_auto":
             if global_state.song_attempt_count_dict.get(song_id, 0) >= global_state.max_attempt_count:
                 logger.warning("歌曲 %r 已达尝试上限", name)
@@ -70,5 +57,5 @@ class SongRecognition(CustomRecognition):
 
         global_state.current_song_name = name
         global_state.current_song_id = song_id
-        logger.info("曲名识别为 %r（%.2f%%）", name, adjusted_score)
-        return self.AnalyzeResult(recognition.best_result.box, name)
+        logger.info("曲名识别为 %r（#%s）", name, song_id)
+        return self.AnalyzeResult(recognition.best_result.box, {"title": name, "song_id": song_id})

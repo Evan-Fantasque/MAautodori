@@ -4,12 +4,20 @@ import logging
 from maa.custom_action import CustomAction
 
 from .DailyRecruit import finish_pull, recruit
+from ..recognition.PlayResultRecognition import read_play_result
 from ..utils.MaaUI import capture, click, navigate, reached, recognize
-from ..utils.SongSelection import DIFFICULTIES, exact_title_pattern, select_song, verify_band
+from ..utils.PlayDiagnostics import PlayDiagnostics
+from ..utils.SongCatalog import song_request
+from ..utils.SongSelection import DIFFICULTIES, chart_override, exact_title_pattern, select_song, verify_band
+from ..utils.StateCore import global_state
+from ..utils.chart import VARIATION_PROFILES
 
 
 logger = logging.getLogger(__name__)
-LIVE_REWARD_NODES = ("DailyLiveLargeRewardOK", "DailyLiveRewardOK", "DailyLiveRewardNext", "DailyLiveStoryUnlockOK")
+LIVE_REWARD_NODES = (
+    "DailyLiveLargeRewardOK", "DailyLiveRewardOK", "DailyLiveRewardNext",
+    "DailyLiveStoryUnlockOK", "DailyLiveRewardList", "DailyLiveRankUp",
+)
 
 
 def choose_boost(balance, regular, max_available):
@@ -36,19 +44,19 @@ def _balance(context):
     return _number(context, "DailyBoostBalance", capture(context))
 
 
-def _band(context, title, difficulty):
+def _band(context, song, difficulty):
     image = capture(context)
     if (not recognize(context, "GameErrorDialog", image)
             and recognize(context, "SoloFreeReady", image)
-            and verify_band(context, image, title, difficulty)):
+            and verify_band(context, image, song, difficulty, unique=True)):
         return
     if not _select_page(context):
         raise RuntimeError("未能进入普通自由演出的选曲页")
-    if not select_song(context, title, difficulty):
-        raise RuntimeError(f"当前乐曲筛选下找不到或无法选择 {title} {difficulty}")
+    if not select_song(context, song, difficulty):
+        raise RuntimeError(f"当前乐曲筛选下找不到或无法选择 {song.title} {difficulty}")
     if not reached(context, "DailyConfirmSong", "SoloFreeReady", reset_hits=("SoloConfirmFreeSong",)):
         raise RuntimeError("无法进入普通自由演出的编队页")
-    if not verify_band(context, capture(context), title, difficulty):
+    if not verify_band(context, capture(context), song, difficulty):
         raise RuntimeError("编队页的曲名或难度与设置不一致")
 
 
@@ -108,13 +116,30 @@ def _set_boost(context, balance, regular, prioritize_max=True):
     return preview
 
 
-def _play(context, title, difficulty, preview):
+def _playback_override(context, song, options):
+    override = chart_override(song) if song else {}
+    variation = options.get("variation", "off")
+    avoid_fc = options.get("avoid_full_combo") is True
+    if variation not in VARIATION_PROFILES:
+        raise RuntimeError("无法识别随机偏差档位")
+    if variation != "off" or avoid_fc:
+        node = context.get_node_data("SingleReadSong") or {}
+        existing = node.get("action", {}).get("param", {}).get("custom_action_param") or {}
+        params = existing if isinstance(existing, dict) else json.loads(existing)
+        override.setdefault("SingleReadSong", {})["custom_action_param"] = {
+            **params, "variation": variation, "avoid_full_combo": avoid_fc,
+        }
+    return override
+
+
+def _play(context, song, difficulty, preview, *, playback=None):
     image = capture(context)
     observed = recognize(context, "PlayBandSongTitle", image)
-    if not observed or not verify_band(context, image, title, difficulty):
+    if not observed or not verify_band(context, image, song, difficulty):
         raise RuntimeError("开打前未能重新确认曲名和难度")
     before, after = preview
     override = {
+        **_playback_override(context, song, playback or {}),
         "PlayBandSongTitle": {"expected": exact_title_pattern(observed.text)},
         "PlayBandDifficulty": {"expected": f"^{difficulty}$"},
         "playsongsingle": {"custom_action_param": {"skip_late": True}},
@@ -127,9 +152,37 @@ def _play(context, title, difficulty, preview):
         },
     }
     if not reached(context, "ui_simplified_entry", "playsongsingle", override):
+        if recognize(context, "PlayLoadInterrupted", capture(context)):
+            raise RuntimeError("游戏加载演出时连接中断，请确认当前演出状态后重试")
         raise RuntimeError("单曲任务中止，请检查演出画面")
-    if not reached(context, "DailySettle", "DailyLiveStats", reset_hits=LIVE_REWARD_NODES):
-        raise RuntimeError("未确认演出正常结算")
+    settled = confirm_settlement(context)
+    record_settlement(context, settled)
+    return settled
+
+
+def confirm_settlement(context):
+    for attempt in range(2):
+        if not reached(context, "DailySettle", "DailyLiveStats", reset_hits=LIVE_REWARD_NODES if attempt == 0 else ()):
+            break
+        image = capture(context)
+        if recognize(context, "DailyLiveStats", image) and not any(
+            recognize(context, node, image) for node in LIVE_REWARD_NODES
+        ):
+            return image
+    raise RuntimeError("未确认演出正常结算")
+
+
+def record_settlement(context, image=None):
+    run_id = global_state.last_play_diagnostics_run_id
+    if not run_id:
+        return
+    try:
+        if image is None:
+            image = capture(context)
+        if recognize(context, "DailyLiveStats", image):
+            PlayDiagnostics.attach_result(run_id, {"succeed": True, **read_play_result(context, image)})
+    except Exception:
+        logger.warning("未能将结算数据附到诊断文件", exc_info=True)
 
 
 def _return_after_live(context):
@@ -177,18 +230,18 @@ def _go_to_recruit(context):
     return recruit(context)
 
 
-def _burn_boost(context, title, difficulty, regular, prioritize_max):
+def _burn_boost(context, song, difficulty, regular, prioritize_max):
     _ready(context)
     completed = 0
     previous_preview = None
     stalls = 0
     while True:
         if recognize(context, "FreeSongList", capture(context)):
-            _band(context, title, difficulty)
+            _band(context, song, difficulty)
         balance = _balance(context)
         if not balance:
             return completed
-        _band(context, title, difficulty)
+        _band(context, song, difficulty)
         balance = _balance(context)
         if not balance:
             return completed
@@ -206,7 +259,7 @@ def _burn_boost(context, title, difficulty, regular, prioritize_max):
             else:
                 stalls = 0
         preview = _set_boost(context, balance, regular, prioritize_max)
-        _play(context, title, difficulty, preview)
+        _play(context, song, difficulty, preview)
         previous_preview = preview
         completed += 1
         logger.info("已确认第 %d 场结算", completed)
@@ -227,18 +280,19 @@ class DailyClear(CustomAction):
             max_option = config.get("max", "开")
             if not title or difficulty not in DIFFICULTIES or regular not in (1, 2, 3) or max_option not in ("开", "关"):
                 raise RuntimeError("请填写完整曲名、有效难度和 1～3 的常规档")
+            song = song_request(title, difficulty)
             prioritize_max = options.get("prioritize_max", max_option == "开")
-            completed = _burn_boost(context, title, difficulty, regular, prioritize_max is True)
+            completed = _burn_boost(context, song, difficulty, regular, prioritize_max is True)
             if not config.get("recruit_after", True):
                 logger.info("清火完成，本次完成 %d 场", completed)
                 return self.RunResult(success=True)
             status = _go_to_recruit(context)
             if status == "locked":
                 _ready(context)
-                _band(context, title, difficulty)
+                _band(context, song, difficulty)
                 if _balance(context) != 0:
                     raise RuntimeError("火焰已恢复，请重新开始任务")
-                _play(context, title, difficulty, _set_boost(context, 0, regular))
+                _play(context, song, difficulty, _set_boost(context, 0, regular))
                 completed += 1
                 _return_after_live(context)
                 status = _go_to_recruit(context)
@@ -261,4 +315,30 @@ class DailyFreeRecruit(CustomAction):
             return self.RunResult(success=status == "done")
         except Exception:
             logger.exception("每日免费招募停止")
+            return self.RunResult(success=False)
+
+
+class FreeSingle(CustomAction):
+    def run(self, context, argv):
+        try:
+            raw = argv.custom_action_param
+            config = raw if isinstance(raw, dict) else json.loads(raw or "{}")
+            title = config.get("title", "").strip()
+            options = (context.get_node_data(argv.node_name) or {}).get("attach") or {}
+            song = None
+            if title:
+                difficulty = options.get("difficulty", "EXPERT")
+                song = song_request(title, difficulty)
+                image = capture(context)
+                if not any(recognize(context, node, image) for node in ("StartupHomeReady", "DailyLobby", "FreeSongList", "SoloFreeReady")):
+                    _ready(context)
+                _band(context, song, difficulty)
+            override = _playback_override(context, song, options)
+            success = reached(context, "ui_simplified_entry", "playsongsingle", override)
+            if success and global_state.last_play_diagnostics_run_id:
+                if reached(context, "DailySettle", "DailyLiveStats", reset_hits=LIVE_REWARD_NODES):
+                    record_settlement(context)
+            return self.RunResult(success=success)
+        except (RuntimeError, ValueError, OSError):
+            logger.exception("自由演出单曲停止")
             return self.RunResult(success=False)

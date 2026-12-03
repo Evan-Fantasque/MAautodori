@@ -1,4 +1,8 @@
 {
+  "FreeSingle": {
+    "action": "Custom",
+    "custom_action": "FreeSingle"
+  },
   "ui_simplified_entry": {
     "next": ["SingleFreeBand"],
     "timeout": 5000,

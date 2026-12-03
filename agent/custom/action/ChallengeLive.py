@@ -3,8 +3,10 @@ import logging
 
 from maa.custom_action import CustomAction
 
+from .DailyClear import record_settlement
 from ..utils.MaaUI import capture, click, navigate, reached, recognize
-from ..utils.SongSelection import DIFFICULTIES, exact_title_pattern, select_song, verify_band
+from ..utils.SongCatalog import song_request
+from ..utils.SongSelection import DIFFICULTIES, chart_override, exact_title_pattern, select_song, selected_song, verify_band
 
 
 logger = logging.getLogger(__name__)
@@ -67,21 +69,22 @@ def _select_cost(context, tier, balance):
         raise RuntimeError(f"未确认 {tier} 点档，请检查点数窗口")
 
 
-def _play(context, title, difficulty, tier):
+def _play(context, song, difficulty, tier):
     image = capture(context)
     observed = recognize(context, "PlayBandSongTitle", image)
-    if not observed or not verify_band(context, image, title, difficulty):
+    if not observed or not verify_band(context, image, song, difficulty):
         raise RuntimeError("最终确认页的曲名或难度和任务设置不一致")
     if not reached(context, "ChallengePrepareChart", "playsongsingle", {
         "PlayBandSongTitle": {"expected": exact_title_pattern(observed.text)},
         "PlayBandDifficulty": {"expected": f"^{difficulty}$"},
         "ChallengeBandCost": {"expected": fr"^{tier}\s*消[费耗]$"},
-        "SingleReadSong": {"next": ["ChallengeStart"]},
+        "SingleReadSong": {**chart_override(song)["SingleReadSong"], "next": ["ChallengeStart"]},
         "playsongsingle": {"custom_action_param": {"skip_late": True}},
     }):
         raise RuntimeError(f"未能按 {tier} 点档完成演出，已停止")
     if not reached(context, "ChallengeSettle", "DailyLiveStats", reset_hits=REWARD_NODES):
         raise RuntimeError("未确认挑战演出正常结算，已停止")
+    record_settlement(context)
     if not reached(context, "ChallengeReturn", SONG_LIST, ENTER_CHALLENGE, reset_hits=(
         *REWARD_NODES, "DailyLiveStatsNext", "DailyLiveExpNext", "DailyLiveRankUp", "DailyLivePointsOK",
         "StoryOpenMenu", "StorySelectSkip", "StoryConfirmSkip", "GameRetryConnection",
@@ -104,22 +107,22 @@ class ChallengeLive(CustomAction):
             if floor not in (0, *TIERS) or floor > preferred:
                 raise RuntimeError("降档下限不能高于首选挑战点数档")
 
-            _enter_selection(context)
             title = config.get("title", "").strip()
+            song = song_request(title, difficulty) if title else None
+            _enter_selection(context)
             image = capture(context)
             balance = _balance(context, "ChallengeBalance", image)
             completed = 0
             while (tier := choose_tier(balance, preferred, floor)) is not None:
-                if not title:
-                    song = recognize(context, "PlaySelectSongTitle", image)
+                if not song:
+                    song = selected_song(context, image)
                     if not song:
-                        raise RuntimeError("无法读取当前挑战曲名，请在任务里填写完整曲名")
-                    title = song.text
-                if not select_song(context, title, difficulty, list_node=SONG_LIST):
-                    raise RuntimeError(f"挑战曲目不可用或无法选择难度（{title} {difficulty}）")
-                logger.info("挑战演出 %s %s，余额 %d，本场 %d 点", title, difficulty, balance, tier)
+                        raise RuntimeError("无法唯一识别当前挑战曲目，请在任务里填写曲名或曲目 ID")
+                if not select_song(context, song, difficulty, list_node=SONG_LIST):
+                    raise RuntimeError(f"挑战曲目不可用或无法选择难度（{song.title} {difficulty}）")
+                logger.info("挑战演出 %s %s，余额 %d，本场 %d 点", song.title, difficulty, balance, tier)
                 _select_cost(context, tier, balance)
-                _play(context, title, difficulty, tier)
+                _play(context, song, difficulty, tier)
                 completed += 1
                 image = capture(context)
                 remaining = _balance(context, "ChallengeBalance", image)

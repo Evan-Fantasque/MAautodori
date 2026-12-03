@@ -3,6 +3,29 @@
         "action": "Custom", "custom_action": "StageChallenge",
         "focus": {"Node.Action.Failed": "舞台挑战已停止，请检查当前画面和日志。"}
     },
+    "StageChallengeTraverse": {
+        "action": "Custom", "custom_action": "StageChallengeTraverse",
+        "focus": {"Node.Action.Failed": "连续舞台挑战已停止，请检查当前画面和日志。"}
+    },
+    "StageTraverseCatalog": {
+        "next": ["SoloStageCatalog", "StageBackToCatalog", "StageBackToLevel", "SoloEnterStage", "SoloModeMenu", "SoloOpenLive"],
+        "timeout": 30000
+    },
+    "StageBackToCatalog": {
+        "recognition": "And", "all_of": ["SoloConfirmStage"], "action": "Click", "target": [20, 20, 64, 64],
+        "post_delay": 800, "max_hit": 3, "next": ["SoloStageCatalog", "StageBackToCatalog"], "timeout": 7000
+    },
+    "StageBackToLevel": {
+        "recognition": "And", "all_of": ["SoloStageReady"], "action": "Click", "target": [20, 20, 64, 64],
+        "post_delay": 800, "max_hit": 3, "next": ["SoloConfirmStage", "StageBackToLevel"], "timeout": 7000
+    },
+    "StageBandProgress": {"recognition": "OCR", "roi": [255, 185, 100, 530], "expected": "^[0-9]+\\s*/\\s*[0-9]+$"},
+    "StageLevelLabels": {"recognition": "OCR", "roi": [37, 96, 155, 470], "expected": "^舞台\\s*[0-9]+$"},
+    "StageBandName": {"recognition": "OCR", "roi": [456, 173, 380, 40]},
+    "StageScrollBands": {"action": "Swipe", "begin": [190, 650], "end": [190, 250], "duration": 400, "post_delay": 600},
+    "StageScrollBandsUp": {"action": "Swipe", "begin": [190, 250], "end": [190, 650], "duration": 400, "post_delay": 600},
+    "StageScrollLevelsUp": {"action": "Swipe", "begin": [180, 190], "end": [180, 520], "duration": 400, "post_delay": 600},
+    "StageScrollLevelsDown": {"action": "Swipe", "begin": [180, 520], "end": [180, 190], "duration": 400, "post_delay": 600},
     "StageChallengeSelect": {
         "next": ["StageCancelAreaItems", "StageCloseRosterMismatch", "StageRecommendationDone", "SoloStageReady", "SoloConfirmStage", "SoloMainStageCatalog", "[JumpBack]SoloSwitchMainStage", "SoloEnterStage", "SoloModeMenu", "SoloOpenLive"],
         "timeout": 15000
@@ -33,7 +56,7 @@
     },
     "StageStart": {
         "recognition": "And", "all_of": ["StageBandForChart", "PlayStartButton", "PlayPresentationOff"],
-        "box_index": 1, "action": "Click", "next": ["StageRosterMismatch", "StageAreaItemsPrompt", "playsongsingle"], "timeout": 45000
+        "box_index": 1, "action": "Click", "next": ["GameErrorDialog", "StageRosterMismatch", "StageAreaItemsPrompt", "playsongsingle"], "timeout": 45000
     },
     "StageRosterMismatch": {
         "recognition": "And", "all_of": [
@@ -75,9 +98,9 @@
     },
     "StageSettle": {
         "next": [
-            "GameErrorDialog", "DailyLiveStats", "PlayFailureVisible", "[JumpBack]StageRewardOK",
-            "[JumpBack]DailyLiveStoryUnlockOK", "[JumpBack]DailyLiveLargeRewardOK",
-            "[JumpBack]DailyLiveRewardOK", "[JumpBack]DailyLiveRewardNext"
+            "GameErrorDialog", "PlayFailureVisible", "[JumpBack]StageRewardOK",
+            "[JumpBack]DailyLiveStoryUnlockOK", "[JumpBack]DailyLiveLargeRewardOK", "[JumpBack]DailyLiveRewardList",
+            "[JumpBack]DailyLiveRankUp", "[JumpBack]DailyLiveRewardOK", "[JumpBack]DailyLiveRewardNext", "DailyLiveStats"
         ],
         "timeout": 45000
     },
@@ -92,6 +115,6 @@
         "timeout": 60000
     },
     "StageSettlementDone": {
-        "recognition": "Or", "any_of": ["SoloConfirmStage", "SoloStageCatalog", "StartupHomeReady"]
+        "recognition": "Or", "any_of": ["SoloConfirmStage", "SoloStageCatalog", "SoloModeMenu", "StartupHomeReady"]
     }
 }
