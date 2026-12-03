@@ -3,8 +3,10 @@
 ## Keep Work Lightweight
 
 - This is a personal project. Make the smallest change that solves the current problem, reuse existing code, and follow nearby style.
-- Reserve new abstractions, dependencies, test suites, branches, and CI changes for concrete needs. Use the current checkout for routine edits. Commit or push only when requested.
+- Reserve new abstractions, dependencies, test suites, branches, and CI changes for concrete needs. Use the current checkout for routine edits. Commit or push only when tested.
 - Preserve local changes and emulator data. Keep the existing session handoff current when the work or next step changes.
+- Delegate independent work when it helps. Use `xhigh` reasoning and match the model to the work: GPT-6 Luna for bounded tasks, GPT-6.1 Terra for visual and UI verification, and GPT-6.2 Sol for complex implementation. Keep edit scopes separate and integrate and verify the results in the main session.
+- Avoid keeping large cache or temp files when they are no longer needed.
 
 ## Current Setup
 
