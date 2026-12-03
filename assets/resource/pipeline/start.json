@@ -112,7 +112,7 @@
     "StartupLoginRequired": {
         "recognition": "OCR",
         "roi": [180, 120, 920, 530],
-        "expected": ["登录已失效", "登录状态失效", "请先登录", "请重新登录", "密码登录", "验证码登录", "手机号码登录", "扫码登录", "账号登录", "登录账号选择"],
+        "expected": ["登录已失效", "登录状态失效", "请先登录", "请重新登录", "密码登录", "验证码登录", "手机号码登录", "扫码登录", "^账号登录$"],
         "action": "StopApp",
         "package": "com.bilibili.star.bili",
         "focus": {"Node.Action.Starting": "需要先手动登录游戏，本次启动已停止。"},
