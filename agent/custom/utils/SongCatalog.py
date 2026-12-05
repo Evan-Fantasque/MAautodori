@@ -27,6 +27,7 @@ class Song:
     band_names: tuple[str, ...]
     difficulties: dict[str, list[int]]
     closed_at: int
+    cover_keys: tuple[str, ...] = ()
 
     @property
     def title(self):
@@ -57,7 +58,12 @@ def catalog():
             rows = validate_catalog(json.loads(CACHED_CATALOG.read_bytes()), bundled)
         except (OSError, ValueError):
             logger.warning("无法读取缓存曲库，使用安装包自带的目录")
-    songs = {row[0]: Song(row[0], tuple(row[1]), tuple(row[2]), row[3], row[4]) for row in rows}
+    bundled_covers = {row[0]: tuple(row[5]) for row in bundled if len(row) == 6}
+    songs = {
+        row[0]: Song(row[0], tuple(row[1]), tuple(row[2]), row[3], row[4],
+                     tuple(row[5]) if len(row) == 6 else bundled_covers.get(row[0], ()))
+        for row in rows
+    }
     aliases = defaultdict(set)
     for song in songs.values():
         for title in song.titles:

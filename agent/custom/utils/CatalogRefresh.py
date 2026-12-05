@@ -1,4 +1,5 @@
 import json
+import re
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 from urllib.request import Request, urlopen
@@ -10,6 +11,7 @@ CACHED_CATALOG = Path("cache/songs_cn.json")
 DIFFICULTY_NAMES = ("EASY", "NORMAL", "HARD", "EXPERT", "SPECIAL")
 MAX_INDEX_BYTES = 8 * 1024 * 1024
 CN = 3
+COVER_KEY = re.compile(r"[a-zA-Z0-9_ -]{1,96}")
 
 
 def read_index(endpoint, local, source_dir):
@@ -56,8 +58,10 @@ def build_catalog(songs, bands):
             if release:
                 difficulties[name] = [info["playLevel"], max(opened, release)]
         if difficulties:
+            covers = song.get("jacketImage")
+            covers = [key for key in covers if isinstance(key, str) and COVER_KEY.fullmatch(key)] if isinstance(covers, list) else []
             rows.append([song_id, names(title, song["musicTitle"]), names(cn_value(band, "bandName"), band.get("bandName", [])),
-                         difficulties, timestamp(cn_value(song, "closedAt"))])
+                         difficulties, timestamp(cn_value(song, "closedAt")), covers])
     return rows
 
 
@@ -70,13 +74,15 @@ def validate_catalog(rows, baseline=None):
         raise ValueError("国服曲库格式不正确")
     ids = set()
     for row in rows:
-        if not isinstance(row, list) or len(row) != 5:
+        if not isinstance(row, list) or len(row) not in (5, 6):
             raise ValueError("国服曲库记录格式不正确")
-        song_id, titles, bands, difficulties, closed = row
+        song_id, titles, bands, difficulties, closed = row[:5]
         if not isinstance(song_id, str) or not song_id.isdecimal() or song_id in ids:
             raise ValueError("国服曲库含无效或重复的曲目 ID")
         if not titles or not _text_list(titles) or not _text_list(bands) or type(closed) is not int or closed < 0:
             raise ValueError(f"曲目 #{song_id} 的名称或关闭时间无效")
+        if len(row) == 6 and (not _text_list(row[5]) or any(not COVER_KEY.fullmatch(key) for key in row[5])):
+            raise ValueError(f"曲目 #{song_id} 的封面索引无效")
         if not isinstance(difficulties, dict) or not difficulties:
             raise ValueError(f"曲目 #{song_id} 缺少可用难度")
         for difficulty, info in difficulties.items():

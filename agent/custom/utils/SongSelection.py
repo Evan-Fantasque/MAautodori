@@ -7,6 +7,7 @@ import numpy as np
 
 from .MaaUI import capture, click, recognize
 from .SongCatalog import catalog, match_ocr, matching_songs, title_key
+from .SongCover import matches_selected_cover, prepare_song_cover
 
 
 logger = logging.getLogger(__name__)
@@ -37,7 +38,9 @@ def verify_band(context, image, song, difficulty, *, unique=False):
     return match_ocr(title) == song
 
 
-def selected_song(context, image):
+def selected_song(context, image, *, expected=None, cover_templates=()):
+    if expected is not None and matches_selected_cover(context, image, cover_templates):
+        return expected
     title = _label(context, "PlaySelectSongTitle", image)
     matches = matching_songs(title)
     if len(matches) > 1:
@@ -81,7 +84,7 @@ def _swipe(context, start, end):
     return bool(action and action.success)
 
 
-def _search_list(context, song, list_node, *, timeout=150):
+def _search_list(context, song, list_node, *, timeout=150, cover_templates=()):
     deadline = time.monotonic() + timeout
     for direction in (-1, 1):
         previous = None
@@ -90,7 +93,7 @@ def _search_list(context, song, list_node, *, timeout=150):
             image = capture(context)
             if not recognize(context, list_node, image):
                 return False
-            if selected_song(context, image) == song:
+            if selected_song(context, image, expected=song, cover_templates=cover_templates) == song:
                 return True
             found = _find_visible(context, image, song)
             # Clicking a row can center the list. Read current coordinates again after each click.
@@ -101,7 +104,7 @@ def _search_list(context, song, list_node, *, timeout=150):
                 image = capture(context)
                 if not recognize(context, list_node, image):
                     return False
-                if selected_song(context, image) == song:
+                if selected_song(context, image, expected=song, cover_templates=cover_templates) == song:
                     return True
                 found = _find_visible(context, image, song)
             if recognize(context, "SongPickerNoEntries", image):
@@ -287,8 +290,10 @@ def select_song(context, song, difficulty, *, list_node="FreeSongList"):
     """Find a song in a compatible list and verify the requested difficulty on that song."""
     if not song.available(difficulty):
         return False
+    cover_templates = prepare_song_cover(context, song) if list_node == "FreeSongList" else ()
     image = capture(context)
-    if (recognize(context, "SongPickerFavoritesHeader", image) and selected_song(context, image) != song
+    if (recognize(context, "SongPickerFavoritesHeader", image)
+            and selected_song(context, image, expected=song, cover_templates=cover_templates) != song
             and not _find_visible(context, image, song)):
         switch = recognize(context, "SongPickerListSwitch", image)
         if not switch or not click(context, switch.box):
@@ -303,7 +308,9 @@ def select_song(context, song, difficulty, *, list_node="FreeSongList"):
     level = song.difficulties[difficulty][0]
     point = ALL_BANDS
     band_filtered = level_filtered = False
-    if list_node == "FreeSongList" and selected_song(context, image) != song and not _find_visible(context, image, song):
+    if (list_node == "FreeSongList"
+            and selected_song(context, image, expected=song, cover_templates=cover_templates) != song
+            and not _find_visible(context, image, song)):
         # A collaboration can be filed separately from its lead band's regular songs.
         band_keys = (title_key(name) for name in song.band_names)
         point = next((BAND_FILTERS[key] for key in band_keys if key in BAND_FILTERS), ALL_BANDS)
@@ -314,7 +321,7 @@ def select_song(context, song, difficulty, *, list_node="FreeSongList"):
     narrowed = band_filtered or level_filtered
     timeout = _filtered_search_timeout(difficulty, level if level_filtered else None,
                                        point if band_filtered else ALL_BANDS) if narrowed else 150
-    found = _search_list(context, song, list_node, timeout=timeout)
+    found = _search_list(context, song, list_node, timeout=timeout, cover_templates=cover_templates)
     if not found and band_filtered and level_filtered:
         image = capture(context)
         if not recognize(context, list_node, image):
@@ -322,7 +329,8 @@ def select_song(context, song, difficulty, *, list_node="FreeSongList"):
         _, kept_level = _filter_songs(context, image, ALL_BANDS, difficulty, level)
         if kept_level:
             logger.info("改为全部乐队，继续按 %d 级查找曲目 #%s", level, song.id)
-            found = _search_list(context, song, list_node, timeout=_filtered_search_timeout(difficulty, level))
+            found = _search_list(context, song, list_node, timeout=_filtered_search_timeout(difficulty, level),
+                                 cover_templates=cover_templates)
     if not found:
         image = capture(context)
         if not recognize(context, list_node, image):
@@ -339,9 +347,10 @@ def select_song(context, song, difficulty, *, list_node="FreeSongList"):
         elif not narrowed:
             return False
         select_difficulty(context, difficulty, list_node=list_node)
-        if not _search_list(context, song, list_node):
+        if not _search_list(context, song, list_node, cover_templates=cover_templates):
             return False
-    return select_difficulty(context, difficulty, list_node=list_node) and selected_song(context, capture(context)) == song
+    return (select_difficulty(context, difficulty, list_node=list_node)
+            and selected_song(context, capture(context), expected=song, cover_templates=cover_templates) == song)
 
 
 def exact_title_pattern(title):

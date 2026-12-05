@@ -11,6 +11,7 @@ from ..recognition.PlayResultRecognition import read_play_result
 from .DailyClear import _balance, _band, _play as _daily_play, _return_after_live, _select_page, _set_boost
 from ..utils.MaaUI import capture, click, reached, recognize
 from ..utils.SongCatalog import match_ocr, matching_songs
+from ..utils.SongCover import prepare_song_cover
 from ..utils.SongSelection import DIFFICULTIES, reset_song_filter, selected_song, select_difficulty, select_filter_difficulty
 
 
@@ -295,7 +296,8 @@ class FCMining(CustomAction):
                                 played + 1, max_plays, song.title, song.id, difficulty, attempt)
                     if not select_difficulty(context, difficulty):
                         raise RuntimeError("无法确认当前筛选难度")
-                    if selected_song(context, capture(context)) != song:
+                    cover_templates = prepare_song_cover(context, song)
+                    if selected_song(context, capture(context), expected=song, cover_templates=cover_templates) != song:
                         raise RuntimeError("选曲列表刷新后目标歌曲发生变化")
                     status, result = _play(context, song, difficulty)
                     scan_state["direction"] = 1
