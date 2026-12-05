@@ -1384,3 +1384,158 @@ new file mode 100644
 +  if (!response.ok) throw new Error(`Bestdori returned ${response.status}`);
 +  return currentCnActivity(await response.json(), Date.now());
 +}
+diff --git a/src/components/AddTaskPanel.tsx b/src/components/AddTaskPanel.tsx
+--- a/src/components/AddTaskPanel.tsx
++++ b/src/components/AddTaskPanel.tsx
+@@ -291,9 +291,6 @@
+   const handleAddSpecialTask = async (specialTask: MxuSpecialTaskDefinition) => {
+     if (!instance) return;
+
+-    // 收起添加任务面板
+-    setShowAddTaskPanel(false);
+-
+     // 根据 connectedProgramPath 为特定任务提供默认值
+     const connectedPath = instance.savedDevice?.connectedProgramPath;
+     let initialValues: Record<string, string> | undefined;
+@@ -357,9 +354,6 @@
+
+     const task = projectInterface.task.find((t) => t.name === taskName);
+     if (!task) return;
+-
+-    // 收起添加任务面板
+-    setShowAddTaskPanel(false);
+
+     // 如果是新增任务，移除 "new" 标记
+     if (newTaskNames.includes(taskName)) {
+@@ -419,8 +413,6 @@
+   // 在连接 Controller 之前执行，因此不支持运行中追加。
+   const handleAddPretask = (item: PretaskItem) => {
+     if (!instance || !projectInterface) return;
+-
+-    setShowAddTaskPanel(false);
+
+     addTaskToInstance(
+       instance.id,
+@@ -857,7 +849,6 @@
+                           instance.id,
+                           createDefaultAction(instance.savedDevice?.connectedProgramPath),
+                         );
+-                        setShowAddTaskPanel(false);
+                       }}
+                       disabled={instance.isRunning}
+                       className={clsx(
+diff --git a/src/components/DashboardView.tsx b/src/components/DashboardView.tsx
+--- a/src/components/DashboardView.tsx
++++ b/src/components/DashboardView.tsx
+@@ -84,7 +84,6 @@
+     registerTaskIdName,
+     registerEntryTaskName,
+     screenshotFrameRate,
+-    setShowAddTaskPanel,
+     addLog,
+     tcpCompatMode,
+     maaVersion,
+@@ -365,7 +364,6 @@
+
+           updateInstance(instanceId, { isRunning: true });
+           setInstanceTaskStatus(instanceId, 'Running');
+-          setShowAddTaskPanel(false);
+
+           // 任务可能在 startTasks 返回前就瞬时结束，先启动全局回调缓存再提交。
+           await startGlobalCallbackListener();
+@@ -441,7 +439,6 @@
+       clearScheduleExecution,
+       registerTaskIdName,
+       registerEntryTaskName,
+-      setShowAddTaskPanel,
+       addLog,
+       translations,
+       tcpCompatMode,
+diff --git a/src/components/TaskList.tsx b/src/components/TaskList.tsx
+--- a/src/components/TaskList.tsx
++++ b/src/components/TaskList.tsx
+@@ -605,7 +605,6 @@
+         ref={scrollContainerRef}
+         data-skin-slot="task-list"
+         className="flex-1 overflow-y-auto overflow-x-hidden p-3"
+-        onClick={() => showAddTaskPanel && setShowAddTaskPanel(false)}
+         onContextMenu={handleListContextMenu}
+       >
+         <div data-skin-slot="task-groups" className="space-y-2">
+diff --git a/src/components/Toolbar.tsx b/src/components/Toolbar.tsx
+--- a/src/components/Toolbar.tsx
++++ b/src/components/Toolbar.tsx
+@@ -185,8 +185,6 @@
+     registerEntryTaskName,
+     // 日志
+     addLog,
+-    // 添加任务面板
+-    setShowAddTaskPanel,
+     // 国际化
+     interfaceTranslations,
+     language,
+@@ -1075,7 +1073,6 @@
+
+         updateInstance(targetId, { isRunning: true });
+         setInstanceTaskStatus(targetId, 'Running');
+-        setShowAddTaskPanel(false);
+
+         // 如果是定时执行，记录状态
+         if (schedulePolicyName) {
+@@ -1123,9 +1120,6 @@
+
+         log.info(`实例 ${targetInstance.name}: 任务已提交, task_ids:`, startedTaskIds);
+
+-        // 开始任务时折叠所有任务
+-        collapseAllTasks(targetId, false);
+-
+         return true;
+       } catch (err) {
+         log.error(`实例 ${targetInstance.name}: 任务启动异常:`, err);
+@@ -1214,7 +1208,6 @@
+       setInstanceCurrentTaskId,
+       setScheduleExecution,
+       clearScheduleExecution,
+-      setShowAddTaskPanel,
+       addLog,
+       t,
+       beginPreActionControl,
+diff --git a/src/stores/appStore.ts b/src/stores/appStore.ts
+--- a/src/stores/appStore.ts
++++ b/src/stores/appStore.ts
+@@ -491,15 +491,10 @@
+           newSelectedResource[id] = defaultResourceNameValue;
+         }
+
+-        const hasPresets = pi?.preset?.some((preset) =>
+-          isPresetCompatible(preset, defaultControllerNameValue),
+-        );
+         return {
+           instances: [...state.instances, newInstance],
+           activeInstanceId: id,
+           nextInstanceNumber: state.nextInstanceNumber + 1,
+-          // 有预设时不自动展开添加任务面板，由预设选择器引导用户
+-          showAddTaskPanel: !hasPresets,
+           animatingTaskIds: [...state.animatingTaskIds, ...newTaskIds],
+           animatingTabIds: [...state.animatingTabIds, id], // 添加到标签页进入动画列表
+           selectedController: newSelectedController,
+@@ -1251,7 +1246,7 @@
+     setPresetInitialized: (value) => set({ presetInitialized: value }),
+
+     // 全局 UI 状态
+-    showAddTaskPanel: false,
++    showAddTaskPanel: true,
+     setShowAddTaskPanel: (show) =>
+       set((state) => ({
+         showAddTaskPanel: show,
+@@ -1627,9 +1622,8 @@
+                 },
+           ),
+         })),
+-        // 记录新增任务，并在有新增时自动展开添加任务面板
++        // 记录新增任务
+         newTaskNames: detectedNewTaskNames,
+-        showAddTaskPanel: detectedNewTaskNames.length > 0,
+         // v2.3.0: 恢复预设初始化标记
+         presetInitialized: config.presetInitialized ?? false,
+         // 全局任务设置值：以 global_option 的默认值为基底，合并已保存值（保存值优先）
