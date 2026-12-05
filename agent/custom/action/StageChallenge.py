@@ -258,10 +258,17 @@ def _find_stage(context, target, attempted):
 
 
 def _band_signature(image, y):
-    area = image[y - 18:y + 18, 40:155]
-    if area.shape != (36, 115, 3):
+    area = image[y - 26:y + 40, 39:165]
+    if area.shape != (66, 126, 3):
         return None
-    return cv2.resize(cv2.cvtColor(area, cv2.COLOR_BGR2GRAY), (32, 10)).astype(np.int16)
+    gray = cv2.cvtColor(area, cv2.COLOR_BGR2GRAY)
+    # The highlighted row can move and resize its logo. Match the logo
+    # itself without the white padding around it.
+    x, top, width, height = cv2.boundingRect((gray < 223).astype(np.uint8))
+    if width < 22 or height < 6:
+        return None
+    logo = gray[top:top + height, x:x + width]
+    return cv2.resize(logo, (32, 10), interpolation=cv2.INTER_AREA).astype(np.int16)
 
 
 def _band_logos(context, image):
@@ -311,6 +318,12 @@ def _catalog_rows_accounted(image, cards):
 
 def _same_band(first, second):
     return np.mean(np.abs(first - second)) < 12
+
+
+def _band_selected(image, y):
+    # Check the left border, outside the logo and progress regions.
+    blue, green, red = np.moveaxis(image[y - 30:y + 30, 20:30].astype(np.int16), 2, 0)
+    return np.mean((red > 200) & (green < 100) & (blue > 70)) > 0.25
 
 
 def _to_catalog(context, special):
@@ -365,15 +378,21 @@ def _open_band(context, card, special):
         raise RuntimeError("选择前舞台乐队列表发生变化")
     if not click(context, (180, y)):
         raise RuntimeError("无法选择乐队")
-    time.sleep(0.6)
-    image = capture(context)
-    current_signature = _band_signature(image, y)
-    if current_signature is None or not _same_band(signature, current_signature):
-        raise RuntimeError("舞台乐队列表发生变化")
-    # A selected catalog row has the same pink border as selected stage rows.
-    blue, green, red = np.moveaxis(image[y - 30:y + 30, 20:30].astype(np.int16), 2, 0)
-    if np.mean((red > 200) & (green < 100) & (blue > 70)) <= 0.25:
-        raise RuntimeError("无法确认已选择目标乐队")
+    # Selecting a row can move its logo and progress label. Re-locate the
+    # target on fresh frames before confirming the selection.
+    deadline = time.monotonic() + 3
+    while time.monotonic() < deadline:
+        image = capture(context)
+        if recognize(context, catalog, image):
+            matches = [
+                anchor for anchor, current in _band_logos(context, image)
+                if _same_band(signature, current)
+            ]
+            if len(matches) == 1 and _band_selected(image, matches[0]):
+                break
+        time.sleep(0.25)
+    else:
+        raise RuntimeError("点击后无法在舞台列表中唯一确认已选中的目标乐队")
     if not reached(context, catalog, "SoloConfirmStage", {
         catalog: {"next": ["SoloConfirmStage"]},
         "SoloConfirmStage": {"action": "DoNothing", "next": []},
