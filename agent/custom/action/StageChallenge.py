@@ -258,8 +258,9 @@ def _find_stage(context, target, attempted):
 
 
 def _band_signature(image, y):
-    area = image[y - 26:y + 40, 39:165]
-    if area.shape != (66, 126, 3):
+    # Highlighting can redraw a logo flush with the row's left edge at x=38.
+    area = image[y - 26:y + 40, 38:165]
+    if area.shape != (66, 127, 3):
         return None
     gray = cv2.cvtColor(area, cv2.COLOR_BGR2GRAY)
     # The highlighted row can move and resize its logo. Match the logo
